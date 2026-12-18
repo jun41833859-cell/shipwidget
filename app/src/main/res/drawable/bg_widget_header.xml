@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 顶栏背景：只做上两角圆角，下两角直角与列表衔接 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/w_bg_header" />
+    <corners android:topLeftRadius="@dimen/radius_widget_header" android:topRightRadius="@dimen/radius_widget_header" android:bottomLeftRadius="0dp" android:bottomRightRadius="0dp" />
+</shape>

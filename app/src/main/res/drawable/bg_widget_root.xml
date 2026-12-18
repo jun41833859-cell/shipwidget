@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 插件根容器圆角背景（日夜由 w_bg_root 决定） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/w_bg_root" />
+    <corners android:radius="@dimen/radius_widget_root" />
+</shape>

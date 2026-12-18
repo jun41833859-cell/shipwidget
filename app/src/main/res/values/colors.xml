@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget 色板（浅色）。浅色放 values/，深色放 values-night/，两边的名字必须一一对应。
+     布局、drawable 一律引用以 w_ 开头的颜色，由系统按日夜模式选择；
+     WidgetTheme.kt 里用字符串写的动态颜色需与这里同名项保持一致（见 WidgetTheme.kt 顶部对照）。 -->
+<resources>
+    <!-- 明日计划：船名与靠离泊时间专用文字色（浅色模式） -->
+    <color name="w_plan_ship_text">#0F1B33</color>
+    <color name="w_plan_eta_text">#1D4ED8</color>  <!-- 靠泊：深蓝 -->
+    <color name="w_plan_etd_text">#C62828</color>  <!-- 离泊：深红 -->
+    <!-- 背景层次 -->
+    <color name="w_bg_root">#F5F7FC</color>
+    <color name="w_bg_header">#E9EEFB</color>
+    <color name="w_divider">#D5DDEE</color>
+
+    <!-- 文字 -->
+    <color name="w_text_primary">#0F1B33</color>
+    <color name="w_text_secondary">#5A6A8F</color>
+    <color name="w_text_timestamp">#1A2F6A</color>
+    <color name="w_text_empty">#6677AA</color>
+    <color name="w_text_menu_item">#3A4F99</color>
+
+    <!-- 数值 / 装卸 / 港区色条 -->
+    <color name="w_num_plan">#3A4F99</color>
+    <color name="w_op_load">#0E7490</color>
+    <color name="w_op_unload">#6D28D9</color>
+    <color name="w_bar_waigao">#2563EB</color>
+
+    <!-- 刷新按钮四态 -->
+    <color name="w_btn_idle_bg">#D6E8FA</color>
+    <color name="w_btn_idle_stroke">#2E7DD1</color>
+    <color name="w_btn_loading_bg">#FAE0C0</color>
+    <color name="w_btn_loading_stroke">#C96A10</color>
+    <color name="w_btn_done_bg">#C8EDD8</color>
+    <color name="w_btn_done_stroke">#1A8A50</color>
+    <color name="w_btn_failed_bg">#FADADA</color>
+    <color name="w_btn_failed_stroke">#C0392B</color>
+
+    <!-- 胶囊分段控件 -->
+    <color name="w_seg_container_bg">#E0E8FF</color>
+    <color name="w_seg_active_bg">#2563EB</color>
+
+    <!-- 港区标签胶囊 -->
+    <color name="w_tag_waigao_bg">#DCE8FF</color>
+    <color name="w_tag_waigao_stroke">#2563EB</color>
+    <color name="w_tag_lingang_bg">#D3F3E3</color>
+    <color name="w_tag_lingang_stroke">#059669</color>
+    <color name="w_tag_taicang_bg">#FFE8BF</color>
+    <color name="w_tag_taicang_stroke">#D97706</color>
+
+    <!-- 明日计划卡片 -->
+    <color name="w_card_taicang_bg">#FFF6E6</color>
+    <color name="w_card_taicang_stroke">#F5D9A6</color>
+    <color name="w_card_lingang_bg">#ECF9F2</color>
+    <color name="w_card_lingang_stroke">#BFE6D1</color>
+    <color name="w_card_other_bg">#EDF3FF</color>
+    <color name="w_card_other_stroke">#C5D6F7</color>
+    <color name="w_card_summary_bg">#EEF1FF</color>
+    <color name="w_card_summary_stroke">#C7D0F5</color>
+
+    <!-- 下拉菜单底板 / 按下波纹 -->
+    <color name="w_menu_bg">#FFFFFF</color>
+    <color name="w_ripple">#22000000</color>
+    <!-- 菜单文字，对应 Light.AREA_MENU_ITEM_TEXT -->
+    <color name="w_dropdown_text">#3A4F99</color>
+    <!-- 刷新图标，对应 Light.TEXT_SECONDARY -->
+    <color name="w_refresh_icon">#5A6A8F</color>
+    <!-- 行卡片底色，对应 Light.BG_ROW_EVEN -->
+    <color name="w_row_card_bg">#EBF0FB</color>
+</resources>

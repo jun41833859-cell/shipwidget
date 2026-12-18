@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 港区标签胶囊：lingang -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/w_tag_lingang_bg" />
+    <corners android:radius="@dimen/radius_capsule" />
+    <stroke android:width="1dp" android:color="@color/w_tag_lingang_stroke" />
+</shape>

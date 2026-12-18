@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 及以下：工资数据库不参与自动备份 -->
+<full-backup-content>
+    <exclude domain="database" path="salary.db" />
+    <exclude domain="database" path="salary.db-wal" />
+    <exclude domain="database" path="salary.db-shm" />
+    <exclude domain="database" path="salary.db-journal" />
+    <exclude domain="sharedpref" path="salary_credentials.xml" />
+</full-backup-content>

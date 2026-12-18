@@ -1,0 +1,48 @@
+--- a/java/com/example/shipwidget/ShipWidget.kt
++++ b/java/com/example/shipwidget/ShipWidget.kt
+@@ -227,6 +227,13 @@
+             }
+         }
+ 
++        /** 「全部」模式手动刷新失败：弹出一条可读原因（原因来自 ShipRepository.lastFailure）。 */
++        private fun showFailureToast(context: Context, widgetId: Int) {
++            if (PrefManager.getPlanMode(context, widgetId) != PrefManager.MODE_ALL) return
++            val kind = ShipRepository.lastFailure?.kind ?: ShipRepository.FailureKind.OTHER
++            Toast.makeText(context, kind.hint, Toast.LENGTH_LONG).show()
++        }
++
+         /** 「全部」模式的刷新：只请求船舶数据。 */
+         private fun refreshShips(
+             context: Context,
+@@ -258,6 +265,7 @@
+                             renderFinished(appContext, manager, widgetId, PrefManager.MODE_ALL, RefreshState.DONE)
+                         } else {
+                             releaseJob(key, self)
++                            showFailureToast(appContext, widgetId)
+                             renderFinished(appContext, manager, widgetId, PrefManager.MODE_ALL, RefreshState.FAILED)
+                         }
+                     }
+@@ -265,6 +273,7 @@
+                     if (e !is CancellationException) {
+                         withContext(Dispatchers.Main) {
+                             releaseJob(key, self)
++                            showFailureToast(appContext, widgetId)
+                             renderFinished(appContext, manager, widgetId, PrefManager.MODE_ALL, RefreshState.FAILED)
+                         }
+                     }
+@@ -482,7 +491,16 @@
+                         // 工资模式下没填账号：失败原因就是缺参数，直接在状态位提示，不显示容易误解的时间
+                         val needParams = planMode == PrefManager.MODE_SALARY &&
+                                 !SalaryCredentials.isConfigured(context)
+-                        views.setTextViewText(R.id.tv_timestamp, if (needParams) "未填参数" else "$timeNow ✗")
++                        // 「全部」模式：用失败原因（被中断 / 超时 / DNS …）代替时间，不接电脑也能看出是哪类错误
++                        val reason = if (planMode == PrefManager.MODE_ALL) ShipRepository.lastFailure?.kind?.label else null
++                        views.setTextViewText(
++                            R.id.tv_timestamp,
++                            when {
++                                needParams -> "未填参数"
++                                reason != null -> "$reason ✗"
++                                else -> "$timeNow ✗"
++                            }
++                        )
+                         views.setTextColor(R.id.tv_timestamp, Color.parseColor(t.NUM_NEGATIVE))

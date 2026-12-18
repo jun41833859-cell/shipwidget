@@ -1,0 +1,409 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!--
+      root_layout：整张圆角卡片。
+      · 背景用圆角 shape（RemoteViews 不能裁剪内容，圆角只能靠 drawable 实现）；
+      · paddingStart/End 必须 >= @dimen/radius_widget_root，否则 ListView 的方形行会
+        顶掉左右两侧的圆角（列表行的背景色与卡片背景不同，露出来很明显）；
+      · paddingTop/Bottom 保持在 8dp：圆角被裁掉的区域要求「x 在圆角内 且 y 在圆角内」，
+        左右已内缩到半径之外，纵向就不需要再让位，垂直空间零损失。
+    -->
+    <LinearLayout
+        android:id="@+id/root_layout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="@drawable/bg_widget_root"
+        android:paddingStart="@dimen/radius_widget_root"
+        android:paddingEnd="@dimen/radius_widget_root"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <!-- 顶栏根容器 -->
+        <LinearLayout
+            android:id="@+id/header_layout"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_header_height"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_widget_header"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
+
+            <!-- 视图模式入口：「全部 / 计划 / 工资」，点击弹出模式菜单。宽度固定为 @dimen/widget_seg_mode_width，三个模式下一致；标签最多 2 个汉字 -->
+            <LinearLayout
+                android:id="@+id/seg_all_container"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:layout_marginEnd="8dp">
+
+                <TextView
+                    android:id="@+id/seg_all"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:text="全部"
+                    android:textSize="@dimen/widget_text_m"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_dropdown_text" />
+
+                <ImageView
+                    android:id="@+id/seg_all_arrow"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:tint="@color/w_dropdown_text"
+                    android:layout_marginStart="2dp"
+                    android:src="@drawable/ic_arrow_down"
+                    android:contentDescription="@null" />
+
+            </LinearLayout>
+
+            <!-- 港区 / 区域下拉入口：「全部」「明日计划」模式显示，位于模式标签右侧；点击展开 全部/外六/临港/太仓。工资模式隐藏 -->
+            <LinearLayout
+                android:id="@+id/seg_area_container"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:layout_marginEnd="8dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/seg_area"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:text="全部"
+                    android:textSize="@dimen/widget_text_m"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_dropdown_text" />
+
+                <ImageView
+                    android:id="@+id/seg_area_arrow"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:tint="@color/w_dropdown_text"
+                    android:layout_marginStart="2dp"
+                    android:src="@drawable/ic_arrow_down"
+                    android:contentDescription="@null" />
+
+            </LinearLayout>
+
+            <!-- 右侧弹性区域：时间戳自动收缩，刷新按钮保持固定宽度，避免被裁切。
+                 原来的 header_spacer + wrap_content 组合在较窄 Widget 上会导致刷新按钮超出右边界。 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginStart="6dp"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp">
+
+                <!-- 设置快捷入口：仅「实时」模式、非刷新中显示（由 ShipWidget.applyRefreshState 控制）；点击打开主程序设置 -->
+                <ImageView
+                    android:id="@+id/btn_widget_settings"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="4dp"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_widget_settings"
+                    android:contentDescription="设置"
+                    android:visibility="gone" />
+                <TextView
+                    android:id="@+id/tv_refresh_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="2dp"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tv_timestamp"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="end|center_vertical"
+                    android:singleLine="true"
+                    android:ellipsize="start"
+                    android:textSize="@dimen/widget_text_m"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_text_timestamp"
+                    android:layout_marginEnd="5dp" />
+
+                <!-- 刷新按钮：只有一个旋转箭头。静止时显示 iv_refresh；刷新中显示 pb_refresh（图标持续旋转）。
+                     点击事件绑在外层 btn_refresh 上。 -->
+                <FrameLayout
+                    android:id="@+id/btn_refresh"
+                    android:layout_width="40dp"
+                    android:layout_height="@dimen/widget_btn_height">
+
+                    <ImageView
+                        android:id="@+id/iv_refresh"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_refresh"
+                        android:contentDescription="刷新" />
+
+                    <ProgressBar
+                        android:id="@+id/pb_refresh"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:indeterminate="true"
+                        android:indeterminateDrawable="@drawable/ic_refresh_spin"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 分割线 -->
+        <ImageView
+            android:id="@+id/main_divider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/w_divider"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="2dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+
+        <!-- 工资查询栏：‹ 2026年10月 ›  [显示/隐藏]。仅「工资」模式可见 -->
+        <LinearLayout
+            android:id="@+id/salary_bar"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/salary_prev"
+                android:layout_width="40dp"
+                android:layout_height="34dp"
+                android:gravity="center"
+                android:singleLine="true"
+                android:text="‹"
+                android:textSize="@dimen/widget_text_xl"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/salary_month_label"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:singleLine="true"
+                android:textSize="@dimen/widget_text_m"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/salary_next"
+                android:layout_width="40dp"
+                android:layout_height="34dp"
+                android:gravity="center"
+                android:singleLine="true"
+                android:text="›"
+                android:textSize="@dimen/widget_text_xl"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/salary_eye"
+                android:layout_width="60dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:gravity="center"
+                android:singleLine="true"
+                android:textSize="@dimen/widget_text_xs"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 动态内容 -->
+        <ListView
+            android:id="@+id/list_view"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@null"
+            android:dividerHeight="0dp" />
+
+        <TextView
+            android:id="@+id/tv_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="暂无数据，请点击↺刷新"
+            android:textColor="@color/w_text_empty"
+            android:textSize="@dimen/widget_text_s"
+            android:gravity="center"
+            android:padding="20dp" />
+
+    </LinearLayout>
+
+    <!--
+      菜单展开时的「点击空白处收起」透明层：盖住整个 widget，点击任何非菜单区域都会收起菜单。
+      仅在有菜单展开时可见；两个菜单面板在它的上方（XML 顺序在后），菜单项点击不受影响。
+      RemoteViews 白名单里没有裸 View，这里用 FrameLayout。
+    -->
+    <FrameLayout
+        android:id="@+id/menu_dismiss_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <!--
+      两个下拉菜单现在与内容层同级，叠在内容上方（FrameLayout 浮层）。
+      展开/收起不再改变下方布局尺寸，因此不会挤压列表或造成形变。
+    -->
+    <!--
+      「全部 ▾」视图模式菜单：紧贴顶栏（「全部」标签）正下方展开。
+      定位方式：FrameLayout 浮层，叠在内容层上方，layout_gravity=top|start +
+      固定 marginStart/marginTop 贴在「全部」标签正下方；不参与纵向布局流，
+      因此展开/收起不会挤压下面的列表。
+    -->
+    <LinearLayout
+        android:id="@+id/mode_menu_panel"
+        android:layout_width="@dimen/widget_menu_panel_width"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="@dimen/widget_menu_mode_start"
+        android:layout_marginTop="@dimen/widget_menu_top"
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone"
+        android:background="@drawable/bg_area_menu">
+
+        <TextView
+            android:id="@+id/mode_item_all"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_menu_item_height"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/widget_menu_item_pad"
+            android:paddingEnd="@dimen/widget_menu_item_pad"
+            android:singleLine="true"
+            android:text="全部"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold"
+            android:textColor="@color/w_text_menu_item" />
+
+        <TextView
+            android:id="@+id/mode_item_tomorrow"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_menu_item_height"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/widget_menu_item_pad"
+            android:paddingEnd="@dimen/widget_menu_item_pad"
+            android:singleLine="true"
+            android:text="计划"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold"
+            android:textColor="@color/w_text_menu_item" />
+
+        <TextView
+            android:id="@+id/mode_item_salary"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_menu_item_height"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/widget_menu_item_pad"
+            android:paddingEnd="@dimen/widget_menu_item_pad"
+            android:singleLine="true"
+            android:text="工资"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold"
+            android:textColor="@color/w_text_menu_item" />
+
+    </LinearLayout>
+
+    <!--
+      港区 / 区域下拉菜单：在模式标签右侧的按钮（seg_area）正下方展开；「全部」模式用它筛选船舶港区，「明日计划」模式用它筛选计划区域。
+      选项顺序：全部 / 外六 / 临港 / 太仓。用 RemoteViews 内嵌面板实现，不依赖 PopupWindow；
+      仅「全部」「明日计划」模式可见，收起时为 gone。
+      marginStart = @dimen/widget_menu_area_start（= root 左 padding 16 + 顶栏左 padding 6
+      + 模式按钮宽 @dimen/widget_seg_mode_width + 间距 @dimen/widget_seg_gap）。改任何一项都要同步改 dimens.xml。
+    -->
+    <LinearLayout
+        android:id="@+id/area_menu_panel"
+        android:layout_width="@dimen/widget_menu_panel_width"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="@dimen/widget_menu_area_start"
+        android:layout_marginTop="@dimen/widget_menu_top"
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone"
+        android:background="@drawable/bg_area_menu">
+
+        <TextView
+            android:id="@+id/area_item_all"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_menu_item_height"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/widget_menu_item_pad"
+            android:paddingEnd="@dimen/widget_menu_item_pad"
+            android:singleLine="true"
+            android:text="全部"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold"
+            android:textColor="@color/w_text_menu_item" />
+
+        <TextView
+            android:id="@+id/area_item_other"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_menu_item_height"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/widget_menu_item_pad"
+            android:paddingEnd="@dimen/widget_menu_item_pad"
+            android:singleLine="true"
+            android:text="外六"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold"
+            android:textColor="@color/w_text_menu_item" />
+
+        <TextView
+            android:id="@+id/area_item_lingang"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_menu_item_height"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/widget_menu_item_pad"
+            android:paddingEnd="@dimen/widget_menu_item_pad"
+            android:singleLine="true"
+            android:text="临港"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold"
+            android:textColor="@color/w_text_menu_item" />
+
+        <TextView
+            android:id="@+id/area_item_taicang"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_menu_item_height"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/widget_menu_item_pad"
+            android:paddingEnd="@dimen/widget_menu_item_pad"
+            android:singleLine="true"
+            android:text="太仓"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold"
+            android:textColor="@color/w_text_menu_item" />
+
+    </LinearLayout>
+
+</FrameLayout>

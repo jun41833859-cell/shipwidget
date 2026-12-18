@@ -1,0 +1,732 @@
+package com.example.shipwidget
+
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.*
+
+class MainActivity : SettingsDialogHost() {
+
+    companion object {
+        // App 本身没有 widgetId；沿用原工资/明日计划的数据结构时使用固定实例键。
+        private const val APP_INSTANCE_ID = 0
+        private const val MODE_LIVE = 0
+        private const val MODE_TOMORROW = 1
+        private const val MODE_SALARY = 2
+    }
+
+    private lateinit var root: View
+    private lateinit var spinnerFilter: Spinner
+    private lateinit var llContent: LinearLayout
+    private lateinit var tvLastUpdate: TextView
+    private lateinit var tvStatus: TextView
+    private lateinit var pullToRefresh: PullToRefreshLayout
+    private lateinit var tableHeader: View
+    private lateinit var allControls: View
+    private lateinit var tomorrowControls: View
+    private lateinit var bottomNav: View
+    private lateinit var settingsOverlay: View
+    private lateinit var settingsPanel: View
+
+    private var allPortNames = listOf<String>()
+    private var currentFilter = "全部"
+    private var isUpdatingSpinner = false
+    private var isUpdatingAreaSpinner = false
+    private var isRefreshing = false
+    private var currentMode = MODE_LIVE
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+
+        setContentView(R.layout.activity_main)
+        root = findViewById(R.id.root_layout)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
+
+        spinnerFilter = findViewById(R.id.spinner_filter)
+        llContent = findViewById(R.id.ll_main_content)
+        tvLastUpdate = findViewById(R.id.tv_last_update)
+        tvStatus = findViewById(R.id.tv_status)
+        pullToRefresh = findViewById(R.id.pull_to_refresh)
+        tableHeader = findViewById(R.id.table_header)
+        allControls = findViewById(R.id.all_controls)
+        tomorrowControls = findViewById(R.id.tomorrow_controls)
+        bottomNav = findViewById(R.id.bottom_nav)
+        settingsOverlay = findViewById(R.id.settings_overlay)
+        settingsPanel = findViewById(R.id.settings_panel)
+
+        findViewById<Button>(R.id.btn_live_refresh).setOnClickListener { refreshCurrentMode() }
+        findViewById<Button>(R.id.btn_tomorrow_refresh).setOnClickListener { refreshCurrentMode() }
+
+        val areaSpinner = findViewById<Spinner>(R.id.spinner_tomorrow_area)
+        val areaNames = NextDayPlanArea.values().map { it.label }
+        areaSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, areaNames).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        areaSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
+                if (!isUpdatingAreaSpinner && position in NextDayPlanArea.values().indices && currentMode == MODE_TOMORROW) {
+                    PrefManager.saveNextDayArea(this@MainActivity, APP_INSTANCE_ID, NextDayPlanArea.values()[position].key)
+                    renderTomorrow()
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>) = Unit
+        }
+
+        spinnerFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>, view: View?, pos: Int, id: Long) {
+                if (isUpdatingSpinner || pos !in allPortNames.indices || currentMode != MODE_LIVE) return
+                val newFilter = allPortNames[pos]
+                if (newFilter == currentFilter) return
+                currentFilter = newFilter
+                renderLive()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>) = Unit
+        }
+
+        findViewById<TextView>(R.id.nav_live).setOnClickListener { switchMode(MODE_LIVE) }
+        findViewById<TextView>(R.id.nav_tomorrow).setOnClickListener { switchMode(MODE_TOMORROW) }
+        findViewById<TextView>(R.id.nav_salary).setOnClickListener { switchMode(MODE_SALARY) }
+
+        findViewById<ImageButton>(R.id.btn_settings).setOnClickListener { openSettingsPanel() }
+        findViewById<ImageButton>(R.id.btn_settings_back).setOnClickListener { closeSettingsPanel() }
+        findViewById<View>(R.id.settings_scrim).setOnClickListener { closeSettingsPanel() }
+
+        findViewById<TextView>(R.id.setting_port).setOnClickListener { showSettingItem(0) }
+        findViewById<TextView>(R.id.setting_salary_account).setOnClickListener { showSettingItem(1) }
+        findViewById<TextView>(R.id.setting_salary_days).setOnClickListener { showSettingItem(2) }
+        findViewById<TextView>(R.id.setting_realtime_color).setOnClickListener { showSettingItem(3) }
+
+        pullToRefresh.setOnRefreshListener { refreshCurrentMode(fromPull = true) }
+        switchMode(MODE_LIVE, initial = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::llContent.isInitialized && settingsOverlay.visibility != View.VISIBLE) {
+            renderCurrentMode()
+        }
+    }
+
+    override fun onPortSettingsChanged() {
+        renderCurrentMode()
+    }
+
+    private fun switchMode(mode: Int, initial: Boolean = false) {
+        if (!initial && currentMode == mode) return
+        currentMode = mode
+        val title = findViewById<TextView>(R.id.tv_title)
+        title.text = when (mode) {
+            MODE_TOMORROW -> "📅 明日计划"
+            MODE_SALARY -> "💰 工资"
+            else -> "🚢 现场作业"
+        }
+        updateBottomSelection()
+        renderCurrentMode()
+    }
+
+    private fun updateBottomSelection() {
+        val ids = listOf(R.id.nav_live, R.id.nav_tomorrow, R.id.nav_salary)
+        ids.forEachIndexed { index, id ->
+            findViewById<TextView>(id).apply {
+                setTextColor(if (index == currentMode) Color.parseColor("#1976D2") else Color.parseColor("#667085"))
+                setTypeface(typeface, if (index == currentMode) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
+        }
+    }
+
+    private fun renderCurrentMode() {
+        when (currentMode) {
+            MODE_TOMORROW -> renderTomorrow()
+            MODE_SALARY -> renderSalary()
+            else -> renderLive()
+        }
+    }
+
+    private fun refreshCurrentMode(fromPull: Boolean = false) {
+        if (isRefreshing) return
+        isRefreshing = true
+        tvStatus.text = when (currentMode) {
+            MODE_TOMORROW -> "正在刷新明日计划…"
+            MODE_SALARY -> "正在同步工资…"
+            else -> "正在刷新现场数据…"
+        }
+        lifecycleScope.launch {
+            try {
+                when (currentMode) {
+                    MODE_TOMORROW -> refreshTomorrow()
+                    MODE_SALARY -> refreshSalary()
+                    else -> refreshLive()
+                }
+            } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) {
+                    tvStatus.text = "刷新失败：${e.message ?: "请重试"}"
+                }
+            } finally {
+                isRefreshing = false
+                renderCurrentMode()
+                if (fromPull) pullToRefresh.finishRefresh()
+            }
+        }
+    }
+
+    private suspend fun refreshLive() {
+        val response = ShipRepository.fetchData(ShipWidget.UUID)
+        if (response != null) {
+            PrefManager.saveApiData(this, response)
+            val time = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date())
+            PrefManager.saveLastUpdate(this, time)
+            tvStatus.text = "刷新成功"
+        } else {
+            tvStatus.text = ShipRepository.lastFailure?.kind?.hint ?: "网络错误，请重试"
+        }
+    }
+
+    private suspend fun refreshTomorrow() {
+        val response = NextDayPlanRepository.fetch(this)
+        if (response != null) {
+            PrefManager.saveNextDayPlanResponse(this, response)
+            PrefManager.setDayPlanFailed(this, false)
+            val time = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date())
+            PrefManager.saveDayPlanLastOk(this, time)
+            tvStatus.text = "刷新成功"
+        } else {
+            PrefManager.setDayPlanFailed(this, true)
+            tvStatus.text = "明日计划刷新失败，保留上次数据"
+        }
+    }
+
+    private suspend fun refreshSalary() {
+        val query = PrefManager.getSalaryQuery(this, APP_INSTANCE_ID)
+        val result = when (query.type) {
+            SalaryQueryType.MONTH -> {
+                val month = runCatching { YearMonth.parse(query.value) }.getOrNull() ?: YearMonth.now()
+                SalaryRepository.syncMonth(this, month)
+            }
+            SalaryQueryType.DAY -> {
+                val day = runCatching { LocalDate.parse(query.value) }.getOrNull() ?: LocalDate.now()
+                SalaryRepository.syncRange(this, day, day)
+            }
+            SalaryQueryType.ALL -> SalaryRepository.syncCurrentWindow(this)
+        }
+        val now = System.currentTimeMillis()
+        if (result.aborted) {
+            PrefManager.saveSalaryLastError(this, result.abortReason.orEmpty())
+            tvStatus.text = result.abortReason ?: "工资同步失败"
+        } else if (result.failedDates.isNotEmpty()) {
+            PrefManager.saveSalaryLastError(this, "有 ${result.failedDates.size} 天同步失败")
+            tvStatus.text = "工资同步完成，但有 ${result.failedDates.size} 天失败"
+        } else if (!result.skippedBecauseRunning) {
+            PrefManager.saveSalaryLastSync(this, SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date()), now)
+            PrefManager.saveSalaryLastError(this, "")
+            tvStatus.text = if (result.requested == 0) "暂无需要同步的数据" else "工资同步成功"
+        } else {
+            tvStatus.text = "已有工资同步任务正在运行"
+        }
+    }
+
+    private fun renderLive() {
+        allControls.visibility = View.VISIBLE
+        tomorrowControls.visibility = View.GONE
+        tableHeader.visibility = View.VISIBLE
+        tvLastUpdate.text = "更新 ${PrefManager.getLastUpdate(this)}"
+        llContent.removeAllViews()
+        val response = PrefManager.getApiData(this)
+        if (response == null) {
+            tvStatus.text = "暂无数据，下拉或点击刷新"
+            updateFilter(emptyList())
+            addEmptyRow("暂无数据，下拉或点击刷新")
+            return
+        }
+        val ports = response.data ?: emptyList()
+        val names = listOf("全部") + ports.mapNotNull { it.pamDesc }.distinct()
+        updateFilter(names)
+        if (!isRefreshing && (tvStatus.text.isNullOrBlank() || tvStatus.text == "暂无数据，下拉或点击刷新")) tvStatus.text = ""
+        renderLiveRows(response, PrefManager.getEnabledPorts(this))
+    }
+
+    private fun updateFilter(names: List<String>) {
+        if (names == allPortNames && spinnerFilter.adapter != null) return
+        allPortNames = names
+        val safe = if (names.isEmpty()) listOf("全部") else names
+        if (currentFilter !in safe) currentFilter = "全部"
+        isUpdatingSpinner = true
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, safe)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinnerFilter.adapter = adapter
+        spinnerFilter.setSelection(safe.indexOf(currentFilter).coerceAtLeast(0), false)
+        isUpdatingSpinner = false
+    }
+
+    private fun renderLiveRows(response: ShipApiResponse, enabledPorts: Set<String>?) {
+        val inflater = layoutInflater
+        val ports = response.data ?: emptyList()
+        val visiblePorts = ports.filter { port ->
+            val enabled = enabledPorts == null || port.pamDesc in enabledPorts
+            val filtered = currentFilter == "全部" || port.pamDesc == currentFilter
+            enabled && filtered
+        }
+        if (visiblePorts.isEmpty()) {
+            addEmptyRow("该码头暂无作业数据")
+            return
+        }
+        visiblePorts.forEach { port ->
+            val portHeader = inflater.inflate(R.layout.main_row_port, llContent, false)
+            portHeader.findViewById<TextView>(R.id.tv_port_name).text = "📍 ${port.pamDesc ?: "未知码头"}"
+            llContent.addView(portHeader)
+            val byBerth = (port.statisticsList ?: emptyList()).groupBy { it.vbtDesc ?: "未知泊位" }
+            byBerth.forEach { (berth, ships) ->
+                ships.forEach { ship ->
+                    val row = inflater.inflate(R.layout.main_row_ship, llContent, false)
+                    row.findViewById<TextView>(R.id.tv_berth).text = if (berth.length > 2) berth.substring(0, 2) else berth
+                    row.findViewById<TextView>(R.id.tv_ship_name).text = ship.spmVvyDesc ?: "未知船舶"
+                    row.findViewById<TextView>(R.id.tv_op_type).text = if (ship.operateTypeDesc == "卸") "⬇ 卸" else "⬆ 装"
+                    fun strip(v: String?): String = v?.substringBefore("+")?.trim() ?: "0"
+                    row.findViewById<TextView>(R.id.tv_actual).apply {
+                        text = strip(ship.actualLoadAndUnloadNum)
+                        setTextColor(runCatching { Color.parseColor(ship.colorValue ?: "#0F1B33") }.getOrDefault(Color.parseColor("#0F1B33")))
+                    }
+                    row.findViewById<TextView>(R.id.tv_plan).text = "/ ${strip(ship.planLoadAndUnloadNum)}"
+                    fun num(v: String?): Int = v?.replace(",", "")?.replace("吨", "")?.replace("辆", "")?.substringBefore("+")?.trim()?.toDoubleOrNull()?.toInt() ?: 0
+                    row.findViewById<TextView>(R.id.tv_remaining).text = (num(ship.planLoadAndUnloadNum) - num(ship.actualLoadAndUnloadNum)).coerceAtLeast(0).toString()
+                    llContent.addView(row)
+                }
+            }
+        }
+    }
+
+    private fun renderTomorrow() {
+        allControls.visibility = View.GONE
+        tomorrowControls.visibility = View.VISIBLE
+        tableHeader.visibility = View.GONE
+        val area = NextDayPlanArea.fromKey(PrefManager.getNextDayArea(this, APP_INSTANCE_ID))
+        isUpdatingAreaSpinner = true
+        findViewById<Spinner>(R.id.spinner_tomorrow_area).setSelection(NextDayPlanArea.values().indexOf(area).coerceAtLeast(0), false)
+        isUpdatingAreaSpinner = false
+        tvLastUpdate.text = "更新 ${PrefManager.getDayPlanLastOk(this)}"
+        llContent.removeAllViews()
+        val response = PrefManager.getNextDayPlanResponse(this)
+        if (response == null || response.plans.isEmpty()) {
+            tvStatus.text = "暂无明日计划，下拉刷新"
+            addEmptyRow("暂无明日计划，下拉刷新")
+            return
+        }
+        if (!isRefreshing && !PrefManager.isDayPlanFailed(this)) tvStatus.text = ""
+        response.summary?.let { summary ->
+            val box = card()
+            box.addView(text(summary.timeRange, 13, true))
+            box.addView(text("卸 ${summary.unload}    装 ${summary.load}    总计 ${summary.total}", 13, false))
+            llContent.addView(box)
+        }
+        val selected = NextDayPlanArea.fromKey(PrefManager.getNextDayArea(this, APP_INSTANCE_ID))
+        val visible = if (selected == NextDayPlanArea.ALL) response.plans else response.plans.filter { NextDayPlanAreaResolver.resolve(it.berth) == selected }
+        if (visible.isEmpty()) {
+            addEmptyRow("该区域暂无计划")
+            return
+        }
+        var lastArea: NextDayPlanArea? = null
+        visible.forEach { plan ->
+            val area = NextDayPlanAreaResolver.resolve(plan.berth)
+            if (area != lastArea) {
+                llContent.addView(text("${area.label}", 14, true).apply {
+                    setPadding(16, 16, 16, 8)
+                })
+                lastArea = area
+            }
+            llContent.addView(buildPlanRow(plan))
+        }
+    }
+
+    private fun buildPlanRow(plan: NextDayPlan): View {
+        val box = card()
+        box.addView(text("${plan.berth}  ${plan.berthNo}    ${plan.shipName}", 14, true))
+        box.addView(text(plan.voyage.ifBlank { "--" } + if (plan.opType.isNotBlank()) "  ${plan.opType}" else "", 12, false))
+        box.addView(text("靠 ${shortTime(plan.arrivalTime)}   离 ${shortTime(plan.departureTime)}", 12, false))
+        box.addView(text("开 ${shortTime(plan.startTime)}   完 ${shortTime(plan.endTime)}   ${plan.cargo}", 12, false))
+        return box
+    }
+
+    private fun renderSalary() {
+        allControls.visibility = View.GONE
+        tomorrowControls.visibility = View.GONE
+        tableHeader.visibility = View.GONE
+        tvLastUpdate.text = "同步 ${PrefManager.getSalaryLastSync(this).ifBlank { "--" }}"
+        llContent.removeAllViews()
+
+        val query = PrefManager.getSalaryQuery(this, APP_INSTANCE_ID)
+
+        // 工资页面顶部操作栏
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 8, 12, 8)
+        }
+
+        val queryBtn = Button(this).apply {
+            text = query.label()
+            textSize = 13f
+            setOnClickListener {
+                showSalaryQueryDialog()
+            }
+        }
+
+        controls.addView(
+            queryBtn,
+            LinearLayout.LayoutParams(0, 44.dp(), 1f)
+        )
+
+        val syncBtn = Button(this).apply {
+            text = "同步"
+            textSize = 13f
+            setOnClickListener {
+                refreshCurrentMode()
+            }
+        }
+
+        controls.addView(
+            syncBtn,
+            LinearLayout.LayoutParams(82.dp(), 44.dp()).apply {
+                marginStart = 8.dp()
+            }
+        )
+
+        val hideBtn = Button(this).apply {
+            text = if (
+                PrefManager.isSalaryHidden(
+                    this@MainActivity,
+                    APP_INSTANCE_ID
+                )
+            ) {
+                "显示金额"
+            } else {
+                "隐藏金额"
+            }
+
+            textSize = 12f
+
+            setOnClickListener {
+                val hidden = !PrefManager.isSalaryHidden(
+                    this@MainActivity,
+                    APP_INSTANCE_ID
+                )
+
+                PrefManager.setSalaryHidden(
+                    this@MainActivity,
+                    APP_INSTANCE_ID,
+                    hidden
+                )
+
+                renderSalary()
+            }
+        }
+
+        controls.addView(
+            hideBtn,
+            LinearLayout.LayoutParams(82.dp(), 44.dp()).apply {
+                marginStart = 8.dp()
+            }
+        )
+
+        llContent.addView(controls)
+
+        /*
+         * Room 查询不能在主线程执行。
+         *
+         * SalaryDao 的 itemsBetween() / dayTotalsBetween()
+         * 是同步 DAO 方法，因此这里切换到 Dispatchers.IO。
+         *
+         * 查询完成后再切回主线程更新界面。
+         */
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+
+            val dao = SalaryRepository.dao(this@MainActivity)
+            val (start, end) = query.range()
+
+            val days = dao.dayTotalsBetween(start, end)
+
+            val itemsByDay = dao
+                .itemsBetween(start, end)
+                .groupBy { it.workDate }
+
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+
+                // 防止用户在数据库查询期间已经切换到其他页面
+                if (currentMode != MODE_SALARY) {
+                    return@withContext
+                }
+
+                // 防止查询期间页面已经重新创建
+                if (isFinishing) {
+                    return@withContext
+                }
+
+                if (days.isEmpty()) {
+                    val err = PrefManager.getSalaryLastError(
+                        this@MainActivity
+                    )
+
+                    addEmptyRow(
+                        if (err.isBlank()) {
+                            "暂无工资数据，点击同步"
+                        } else {
+                            err
+                        }
+                    )
+
+                    return@withContext
+                }
+
+                val hidden = PrefManager.isSalaryHidden(
+                    this@MainActivity,
+                    APP_INSTANCE_ID
+                )
+
+                days
+                    .groupBy { it.workDate.substring(0, 7) }
+                    .forEach { (month, monthDays) ->
+
+                        val monthBox = card()
+
+                        monthBox.addView(
+                            text(
+                                "${SalaryFormat.monthLabel(month)}    ${monthDays.size} 天",
+                                14,
+                                true
+                            )
+                        )
+
+                        monthBox.addView(
+                            text(
+                                SalaryFormat.money(
+                                    monthDays.sumOf { it.totalCents },
+                                    hidden
+                                ),
+                                16,
+                                true
+                            )
+                        )
+
+                        llContent.addView(monthBox)
+
+                        monthDays.forEach { day ->
+
+                            val bills = itemsByDay[
+                                day.workDate
+                            ].orEmpty()
+
+                            val expanded =
+                                day.workDate in
+                                        PrefManager.getSalaryExpandedDays(
+                                            this@MainActivity,
+                                            APP_INSTANCE_ID
+                                        )
+
+                            val dayBox = card()
+
+                            dayBox.setOnClickListener {
+
+                                PrefManager.toggleSalaryExpandedDay(
+                                    this@MainActivity,
+                                    APP_INSTANCE_ID,
+                                    day.workDate
+                                )
+
+                                renderSalary()
+                            }
+
+                            dayBox.addView(
+                                text(
+                                    "${if (expanded) "▾" else "▸"}  " +
+                                            SalaryFormat.dayLabel(day.workDate),
+                                    14,
+                                    true
+                                )
+                            )
+
+                            dayBox.addView(
+                                text(
+                                    buildString {
+                                        append(
+                                            bills
+                                                .groupBy { it.typeName }
+                                                .entries
+                                                .joinToString("  ") {
+                                                    "${it.key} ×${it.value.size}"
+                                                }
+                                        )
+
+                                        append("    ")
+
+                                        append(
+                                            SalaryFormat.money(
+                                                day.totalCents,
+                                                hidden
+                                            )
+                                        )
+                                    },
+                                    12,
+                                    false
+                                )
+                            )
+
+                            if (expanded) {
+
+                                bills.forEach { item ->
+
+                                    val bill =
+                                        LinearLayout(this@MainActivity).apply {
+                                            orientation =
+                                                LinearLayout.HORIZONTAL
+
+                                            setPadding(
+                                                28,
+                                                8,
+                                                8,
+                                                8
+                                            )
+
+                                            addView(
+                                                text(
+                                                    item.billName.ifBlank {
+                                                        "--"
+                                                    },
+                                                    12,
+                                                    false
+                                                ),
+                                                LinearLayout.LayoutParams(
+                                                    0,
+                                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                    1f
+                                                )
+                                            )
+
+                                            addView(
+                                                text(
+                                                    SalaryFormat.money(
+                                                        item.cents,
+                                                        hidden
+                                                    ),
+                                                    12,
+                                                    true
+                                                )
+                                            )
+                                        }
+
+                                    dayBox.addView(bill)
+                                }
+                            }
+
+                            llContent.addView(dayBox)
+                        }
+                    }
+            }
+        }
+    }
+
+    private fun showSalaryQueryDialog() {
+        val current = PrefManager.getSalaryQuery(this, APP_INSTANCE_ID)
+        AlertDialogBuilder(this).setTitle("工资查询")
+            .setItems(arrayOf("按日期查询", "按月份查询", "全部月份")) { _, which ->
+                when (which) {
+                    0 -> showSalaryDatePicker(current)
+                    1 -> showSalaryMonthPicker(current)
+                    2 -> { PrefManager.saveSalaryQuery(this, APP_INSTANCE_ID, SalaryQuery(SalaryQueryType.ALL, "")); PrefManager.clearSalaryExpandedDays(this, APP_INSTANCE_ID); renderSalary() }
+                }
+            }.show()
+    }
+
+    private fun showSalaryDatePicker(current: SalaryQuery) {
+        val init = runCatching { if (current.type == SalaryQueryType.DAY) LocalDate.parse(current.value) else LocalDate.now() }.getOrDefault(LocalDate.now())
+        android.app.DatePickerDialog(this, { _, y, m, d ->
+            PrefManager.saveSalaryQuery(this, APP_INSTANCE_ID, SalaryQuery(SalaryQueryType.DAY, LocalDate.of(y, m + 1, d).toString()))
+            PrefManager.clearSalaryExpandedDays(this, APP_INSTANCE_ID)
+            renderSalary()
+            refreshCurrentMode()
+        }, init.year, init.monthValue - 1, init.dayOfMonth).apply {
+            datePicker.maxDate = System.currentTimeMillis()
+        }.show()
+    }
+
+    private fun showSalaryMonthPicker(current: SalaryQuery) {
+        val now = YearMonth.now()
+        val init = runCatching { if (current.type == SalaryQueryType.MONTH) YearMonth.parse(current.value) else now }.getOrDefault(now)
+        val year = NumberPicker(this).apply { minValue = now.year - 10; maxValue = now.year; value = init.year.coerceIn(minValue, maxValue) }
+        val month = NumberPicker(this).apply { minValue = 1; maxValue = if (year.value == now.year) now.monthValue else 12; value = init.monthValue.coerceIn(minValue, maxValue) }
+        year.setOnValueChangedListener { _, _, y -> month.maxValue = if (y == now.year) now.monthValue else 12 }
+        val box = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(40, 20, 40, 10); addView(year); addView(text("年", 16, false)); addView(month); addView(text("月", 16, false)) }
+        android.app.AlertDialog.Builder(this).setTitle("选择月份").setView(box)
+            .setPositiveButton("确定") { _, _ ->
+                PrefManager.saveSalaryQuery(this, APP_INSTANCE_ID, SalaryQuery(SalaryQueryType.MONTH, YearMonth.of(year.value, month.value).toString()))
+                PrefManager.clearSalaryExpandedDays(this, APP_INSTANCE_ID)
+                renderSalary(); refreshCurrentMode()
+            }.setNegativeButton("取消", null).show()
+    }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(14, 10, 14, 10)
+        background = GradientDrawable().apply { cornerRadius = 12.dp().toFloat(); setColor(Color.parseColor("#10000000")) }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(10.dp(), 6.dp(), 10.dp(), 2.dp()) }
+        layoutParams = lp
+    }
+
+    private fun text(value: String, size: Int, bold: Boolean): TextView = TextView(this).apply {
+        text = value
+        textSize = size.toFloat()
+        setTextColor(Color.parseColor("#0F1B33"))
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, 2.dp(), 0, 2.dp())
+    }
+
+    private fun shortTime(value: String): String = if (value.length >= 16) value.substring(11, 16) else value.ifBlank { "--" }
+
+    private fun addEmptyRow(message: String) {
+        llContent.addView(text(message, 14, false).apply {
+            gravity = Gravity.CENTER
+            setPadding(24, 48, 24, 48)
+        })
+    }
+
+    private fun openSettingsPanel() {
+        val panel = settingsPanel
+        panel.post {
+            val targetWidth = (root.width * 0.70f).toInt().coerceAtLeast(1)
+            panel.layoutParams = panel.layoutParams.apply { width = targetWidth }
+            panel.requestLayout()
+            panel.translationX = targetWidth.toFloat()
+            settingsOverlay.visibility = View.VISIBLE
+            panel.animate().translationX(0f).setDuration(260).start()
+        }
+    }
+
+    private fun closeSettingsPanel() {
+        val panel = settingsPanel
+        panel.animate().translationX(panel.width.toFloat()).setDuration(220).withEndAction {
+            settingsOverlay.visibility = View.GONE
+        }.start()
+    }
+
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
+    private fun AlertDialogBuilder(context: android.content.Context) = android.app.AlertDialog.Builder(context)
+}

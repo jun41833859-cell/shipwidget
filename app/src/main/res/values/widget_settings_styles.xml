@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      widget 设置小窗口专用的透明主题：整个 Activity 透明、无标题栏、无背景遮罩，只显示弹窗。
+      parent 用 AppCompat 即可；若想让弹窗外观与主程序完全一致，可把 parent 改成主程序主题的 parent。
+    -->
+    <style name="Theme.WidgetSettingsTransparent" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

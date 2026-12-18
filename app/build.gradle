@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.google.devtools.ksp'          // ← 新增这一行（推荐用 KSP）
+}
+
+android {
+    namespace 'com.example.shipwidget'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.example.shipwidget"
+        minSdk 26
+        targetSdk 34
+        versionCode 5
+        versionName "1.4"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+}
+
+dependencies {
+    // 你原来的依赖
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'org.jsoup:jsoup:1.17.2'
+    implementation 'androidx.work:work-runtime-ktx:2.9.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.7.0'
+
+    // ========== Room 依赖 ==========
+    // 注意：不要降回 2.6.x。Room 2.6.x 的 KSP 处理器在解析“返回 Unit 的 DAO 方法”时
+    // 会崩在 `unexpected jvm signature V`（KSP2 对 Unit 返回类型给出 "V" 签名，旧版 Room 不认）。
+    // 该问题在 2.7.0-alpha11 修复，这里直接用当前稳定版。
+    // 注意：Room 2.7.0 起 room-ktx 已并入 room-runtime，协程/Flow 支持无需单独依赖。
+    def room_version = "2.8.5"
+    implementation "androidx.room:room-runtime:$room_version"
+    ksp "androidx.room:room-compiler:$room_version"                // 注解处理器（必须）
+}

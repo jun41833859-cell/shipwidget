@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ===== 圆角规范体系 ===== -->
+
+    <!-- 组件根容器：最大圆角，整体感。
+         取 16dp 与 Android 12+ 系统对 widget 的默认圆角半径一致，
+         这样即使 Launcher 也做圆角裁剪，也不会再切掉一层、露出直角边。
+         注意：root 的 paddingStart/End 必须 >= 该值，否则列表行会顶掉四角
+         （RemoteViews 不支持裁剪内容，见 widget_layout.xml 的 root_layout）。 -->
+    <dimen name="radius_widget_root">16dp</dimen>
+
+    <!-- 顶栏：上两角圆角，略小于根容器，形成层次 -->
+    <dimen name="radius_widget_header">12dp</dimen>
+
+    <!-- 卡片/分组容器：次级圆角 -->
+    <dimen name="radius_card">8dp</dimen>
+
+    <!-- 按钮类：中等圆角（刷新/主题切换按钮）-->
+    <dimen name="radius_button">8dp</dimen>
+
+    <!-- 胶囊标签：完全圆形两端（港区标签/分段筛选）-->
+    <dimen name="radius_capsule">99dp</dimen>
+
+    <!-- 弹窗/浮层：中等圆角 -->
+    <dimen name="radius_popup">8dp</dimen>
+
+    <!-- ===== Widget 文字大小（统一在此调整）=====
+         本次整体放大约一档：原 11 / 12 / 13 / 15 / 18sp → 14 / 15 / 16 / 17 / 22sp。
+         船舶列表正文（widget_text_l）只放大 2sp：该列表固定列宽多、数字列要留足空间，再大会挤占「实际/计划/剩余」。
+         想再大一点或小一点，只改这里的数值，所有布局会同步变化。 -->
+    <dimen name="widget_text_xs">14sp</dimen>   <!-- 原 11sp：次要说明、时间、备注 -->
+    <dimen name="widget_text_s">15sp</dimen>    <!-- 原 12sp：表头、提示文字、刷新按钮 -->
+    <dimen name="widget_text_m">16sp</dimen>    <!-- 原 13sp：标题、时间戳、菜单项 -->
+    <dimen name="widget_text_l">17sp</dimen>    <!-- 原 15sp：船舶列表正文 -->
+    <dimen name="widget_text_xl">22sp</dimen>   <!-- 原 18sp：‹ › 翻页箭头 -->
+
+    <!-- ===== Widget 关键高度 ===== -->
+    <dimen name="widget_header_height">52dp</dimen>     <!-- 顶栏（状态栏）高度，原 40dp -->
+    <dimen name="widget_btn_height">38dp</dimen>        <!-- 顶栏按钮 / 刷新按钮高度，原 28dp -->
+    <dimen name="widget_menu_item_height">42dp</dimen>  <!-- 下拉菜单每一项高度，原 32dp -->
+    <dimen name="widget_row_height">42dp</dimen>        <!-- 船舶行 / 工资日期行高度，原 34dp -->
+
+    <!-- ===== 船舶列表固定列宽 =====
+         本次约放大 1.1 倍：13/38/88/52 → 14/42/97/57。
+         （原来的「码头/泊位 船名 装/卸 实际 计划 剩余」表头行已删除，不再需要与之成对调整。） -->
+    <dimen name="widget_col_row_berth">25dp</dimen>
+    <dimen name="widget_col_row_op">42dp</dimen>
+    <!-- 船名最小宽度：5 个汉字 × 16sp + 2dp 内边距 = 82dp（原 98dp / 6 字）。
+         行内固定宽度合计 25 + 82 + 42 + 131 = 280dp，加 root 左右 padding 32dp，最窄需要 312dp（原 328dp）。
+         想多/少显示几个字，改这里：字数 × 16 + 2 -->
+
+    <!-- 数字列：17sp 等宽字体下约容纳 4 个数字，并预留少量左右空间。 -->
+    <!-- 数字列整体向左分散约 2 个汉字：每列 43 → 54dp（+11dp×3），总宽 = 54×3 + 2 条 1dp 竖线 = 164dp。
+         表头 widget_row_header.xml、单行 widget_row_item.xml、合并行 widget_row_item_merged.xml 共用这两个值，
+         所以改这里标题与数据始终对齐。想再松/紧一点：只改 num_col_width，numbers_width 同步改成 列宽×3+2。 -->
+    <dimen name="widget_num_col_width">54dp</dimen>
+    <dimen name="widget_numbers_width">164dp</dimen>
+
+    <!-- ===== 顶栏分段按钮与下拉菜单的定位（成组修改！）=====
+         菜单是 FrameLayout 浮层，只能用固定 margin 定位，所以按钮宽度和菜单偏移必须一起改。
+           widget_menu_mode_start = root 左 padding（radius_widget_root 16）+ 顶栏左 padding 6        = 22
+           widget_menu_area_start = widget_menu_mode_start + widget_seg_mode_width + widget_seg_gap = 22 + 64 + 4 = 90
+           widget_menu_top        = root 上 padding 8 + widget_header_height 52 + 间距 4             = 64
+         模式按钮标签最多 2 个汉字（全部 / 计划 / 工资），否则会在固定宽度里换行被裁掉。 -->
+    <dimen name="widget_menu_mode_start">22dp</dimen>
+    <dimen name="widget_menu_area_start">90dp</dimen>
+    <dimen name="widget_menu_top">64dp</dimen>
+    <!-- 下拉菜单面板宽度 = 两个汉字（16sp×2）+ 一个对号 + 左右内边距：32 + 18 + 4 + 2×14 ≈ 82 → 84dp；
+         模式菜单和区域菜单共用，改这里两个一起变。 -->
+    <dimen name="widget_menu_panel_width">84dp</dimen>
+    <dimen name="widget_menu_item_pad">14dp</dimen>
+</resources>

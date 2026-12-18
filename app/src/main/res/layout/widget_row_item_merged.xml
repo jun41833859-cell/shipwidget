@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「实时」合并行：同一船名的两行（装 / 卸）合成一张卡片，总高度固定 80dp（上下各 2dp 间距 + 卡片 76dp = 两个 37.5dp 子行 + 1dp 分隔线）。
+  左侧：泊位 + 船名（下方显示「余N」= 两行剩余之和），纵向居中；
+  右侧：上下两行，各自显示 装/卸 + 实际 | 计划 | 剩余（列宽与单行一致，数字列上下对齐）。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="2dp"
+        android:background="@drawable/bg_row_card"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:clipChildren="false">
+
+        <!-- 区域竖条 -->
+        <ImageView
+            android:id="@+id/v_area_bar"
+            android:layout_width="3dp"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+
+        <!-- 泊位 -->
+        <TextView
+            android:id="@+id/tv_berth"
+            android:layout_width="@dimen/widget_col_row_berth"
+            android:layout_height="wrap_content"
+            android:gravity="start|center_vertical"
+            android:paddingStart="1dp"
+            android:singleLine="true"
+            android:ellipsize="none"
+            android:textColor="@color/w_text_primary"
+            android:textSize="@dimen/widget_text_l"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <!-- 船名 + 余N（纵向居中） -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_vertical"
+            android:paddingStart="1dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/tv_ship_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/w_text_primary"
+                android:textSize="@dimen/widget_text_m"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_remain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:textSize="@dimen/widget_text_s"
+                android:textStyle="bold"
+                android:typeface="monospace" />
+        </LinearLayout>
+
+        <!-- 右侧：上下两行 -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 第 1 行 -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="37.5dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tv_op_type_1"
+                    android:layout_width="@dimen/widget_col_row_op"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:textSize="@dimen/widget_text_l"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="@dimen/widget_numbers_width"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/tv_actual_1"
+                        android:layout_width="@dimen/widget_num_col_width"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:ellipsize="none"
+                        android:textSize="@dimen/widget_text_l"
+                        android:textStyle="bold"
+                        android:typeface="monospace" />
+
+                    <ImageView
+                        android:id="@+id/v_div_1a"
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="4dp"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/tv_plan_1"
+                        android:layout_width="@dimen/widget_num_col_width"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:ellipsize="none"
+                        android:textSize="@dimen/widget_text_l"
+                        android:textStyle="bold"
+                        android:typeface="monospace" />
+
+                    <ImageView
+                        android:id="@+id/v_div_1b"
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="4dp"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/tv_diff_1"
+                        android:layout_width="@dimen/widget_num_col_width"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:ellipsize="none"
+                        android:textSize="@dimen/widget_text_l"
+                        android:textStyle="bold"
+                        android:typeface="monospace" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 两行之间的细分隔线 -->
+            <ImageView
+                android:id="@+id/v_mid_sep"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
+
+            <!-- 第 2 行 -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="37.5dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tv_op_type_2"
+                    android:layout_width="@dimen/widget_col_row_op"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:textSize="@dimen/widget_text_l"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="@dimen/widget_numbers_width"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/tv_actual_2"
+                        android:layout_width="@dimen/widget_num_col_width"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:ellipsize="none"
+                        android:textSize="@dimen/widget_text_l"
+                        android:textStyle="bold"
+                        android:typeface="monospace" />
+
+                    <ImageView
+                        android:id="@+id/v_div_2a"
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="4dp"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/tv_plan_2"
+                        android:layout_width="@dimen/widget_num_col_width"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:ellipsize="none"
+                        android:textSize="@dimen/widget_text_l"
+                        android:textStyle="bold"
+                        android:typeface="monospace" />
+
+                    <ImageView
+                        android:id="@+id/v_div_2b"
+                        android:layout_width="1dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="4dp"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/tv_diff_2"
+                        android:layout_width="@dimen/widget_num_col_width"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:ellipsize="none"
+                        android:textSize="@dimen/widget_text_l"
+                        android:textStyle="bold"
+                        android:typeface="monospace" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

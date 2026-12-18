@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/widget_row_height"
+    android:clipChildren="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="2dp"
+        android:background="@drawable/bg_row_card"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:clipChildren="false">
+
+        <!-- 区域竖条：颜色由代码按泊位所属区域设置（外六/临港/太仓） -->
+        <ImageView
+            android:id="@+id/v_area_bar"
+            android:layout_width="3dp"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+
+        <!-- 泊位区域：严格固定列宽，统一使用 paddingStart/End -->
+        <TextView
+            android:id="@+id/tv_berth"
+            android:layout_width="@dimen/widget_col_row_berth"
+            android:layout_height="wrap_content"
+            android:gravity="start|center_vertical"
+            android:paddingStart="1dp"
+            android:paddingEnd="0dp"
+            android:singleLine="true"
+            android:ellipsize="none"
+            android:textColor="@color/w_text_primary"
+            android:textSize="@dimen/widget_text_l"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <!-- 船名区域：移除在 0dp+weight 下无效的 minWidth，适当增加 paddingEnd 防止与右侧「装/卸」文字粘连 -->
+        <TextView
+            android:id="@+id/tv_ship_name"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:paddingStart="1dp"
+            android:paddingEnd="4dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="@color/w_text_primary"
+            android:textSize="@dimen/widget_text_m"
+            android:textStyle="bold" />
+
+        <!-- 作业类型（装/卸） -->
+        <TextView
+            android:id="@+id/tv_op_type"
+            android:layout_width="@dimen/widget_col_row_op"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textColor="@color/w_op_load"
+            android:textSize="@dimen/widget_text_l"
+            android:textStyle="bold" />
+
+        <!-- 数值三列区域：固定总宽度，避免刷新/船名等其它区域挤压数字列。
+             每列约 4 个等宽数字字符，实际/计划/剩余三列宽度一致，统一加上 monospace 保证上下行数字位垂直对齐。 -->
+        <LinearLayout
+            android:layout_width="@dimen/widget_numbers_width"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <!-- 实际列 -->
+            <TextView
+                android:id="@+id/tv_actual"
+                android:layout_width="@dimen/widget_num_col_width"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/widget_text_l"
+                android:textStyle="bold"
+                android:typeface="monospace"
+                android:singleLine="true"
+                android:ellipsize="none" />
+
+            <!-- 竖线分隔1 -->
+            <ImageView
+                android:id="@+id/v_divider_1"
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:background="@color/w_divider"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
+
+            <!-- 计划列 -->
+            <TextView
+                android:id="@+id/tv_plan"
+                android:layout_width="@dimen/widget_num_col_width"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/widget_text_l"
+                android:textStyle="bold"
+                android:textColor="@color/w_num_plan"
+                android:typeface="monospace"
+                android:singleLine="true"
+                android:ellipsize="none" />
+
+            <!-- 竖线分隔2 -->
+            <ImageView
+                android:id="@+id/v_divider_2"
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:background="@color/w_divider"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
+
+            <!-- 剩余列 -->
+            <TextView
+                android:id="@+id/tv_diff"
+                android:layout_width="@dimen/widget_num_col_width"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/widget_text_l"
+                android:textStyle="bold"
+                android:typeface="monospace"
+                android:singleLine="true"
+                android:ellipsize="none" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- 泊位分隔线：叠在行顶部，仅泊位首行显示（代码里控制可见性和颜色） -->
+    <ImageView
+        android:id="@+id/v_berth_sep"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="top"
+        android:visibility="gone"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no" />
+
+</FrameLayout>

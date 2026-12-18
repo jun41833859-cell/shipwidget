@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「明日计划」单条计划行 —— 专用布局，不复用「全部」标签的 widget_row_item.xml。
+  字段严格对应 /DayPlan/Next 页面：泊位·序号 / 船名 / 计划靠泊 / 计划离泊 /
+  航次 / 品名·数量 / 计划开工 / 计划完工。
+
+  结构说明：外层 wrap 只提供 padding（卡片间距），内层 tomorrow_row_root 才是
+  实际卡片（圆角背景按区域切换）。这样间距不依赖 layout_margin —— RemoteViews
+  集合 item 的 LayoutParams 可能由 AbsListView 生成、不支持 margin。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <LinearLayout
+        android:id="@+id/tomorrow_row_root"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_nd_card_other">
+
+        <!-- 左侧指示条（装/卸语义色，仅作视觉分隔，不表达港区分类） -->
+        <ImageView
+            android:id="@+id/tomorrow_indicator"
+            android:layout_width="3dp"
+            android:layout_height="match_parent"
+            android:src="@android:color/transparent"
+            android:background="@color/w_bar_waigao"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="3dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+
+            <!-- 第 1 行：泊位·序号 + 船名 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tv_t_berth"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/widget_text_s"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_text_secondary"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/tv_t_ship"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:textSize="@dimen/widget_text_l"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_plan_ship_text"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <!-- 第 2 行：计划靠泊 / 计划离泊（由代码通过 SpannableString 实现标签与时间分色，字号已提升至 widget_text_s 级别） -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_t_eta"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="@dimen/widget_text_m"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_plan_eta_text"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/tv_t_etd"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="@dimen/widget_text_m"
+                    android:textStyle="bold"
+                    android:textColor="@color/w_plan_etd_text"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+            <!-- 第 3 行：航次 -->
+            <TextView
+                android:id="@+id/tv_t_voyage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="@dimen/widget_text_xs"
+                android:textColor="@color/w_text_secondary"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <!-- 第 4 行：品名/数量 -->
+            <TextView
+                android:id="@+id/tv_t_cargo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="@dimen/widget_text_s"
+                android:textStyle="bold"
+                android:textColor="@color/w_text_primary"
+                android:maxLines="2"
+                android:ellipsize="end" />
+
+            <!-- 第 5 行：计划开工 / 计划完工 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_t_start"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="@dimen/widget_text_xs"
+                    android:textColor="@color/w_text_secondary"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/tv_t_end"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="@dimen/widget_text_xs"
+                    android:textColor="@color/w_text_secondary"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>

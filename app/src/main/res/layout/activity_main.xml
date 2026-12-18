@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/w_bg_root">
+
+    <LinearLayout
+        android:id="@+id/main_column"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/app_header"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@color/w_bg_header"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:id="@+id/tv_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="🚢 现场作业"
+                android:textColor="@color/w_text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_last_update"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="更新 --"
+                android:textColor="@color/w_text_timestamp"
+                android:textSize="11sp"
+                android:paddingEnd="8dp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_status"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textColor="@color/w_text_secondary"
+            android:textSize="11sp" />
+
+        <com.example.shipwidget.PullToRefreshLayout
+            android:id="@+id/pull_to_refresh"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <ScrollView
+                android:id="@+id/data_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true"
+                android:overScrollMode="never">
+
+                <LinearLayout
+                    android:id="@+id/content_column"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/all_controls"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:gravity="center_vertical"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="码头"
+                            android:textColor="@color/w_text_secondary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <Spinner
+                            android:id="@+id/spinner_filter"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp" />
+
+                        <Button
+                            android:id="@+id/btn_live_refresh"
+                            android:layout_width="72dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="8dp"
+                            android:text="刷新"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/tomorrow_controls"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:gravity="center_vertical"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="区域"
+                            android:textColor="@color/w_text_secondary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <Spinner
+                            android:id="@+id/spinner_tomorrow_area"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp" />
+
+                        <Button
+                            android:id="@+id/btn_tomorrow_refresh"
+                            android:layout_width="72dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="8dp"
+                            android:text="刷新"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/table_header"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:background="@color/w_bg_header"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:gravity="center_vertical">
+
+                        <TextView android:layout_width="40dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="泊位" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
+                        <TextView android:layout_width="40dp" android:layout_height="wrap_content" android:text="装/卸" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="2" android:text="船名/航次" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="实际" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="/计划" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
+                        <TextView android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end" android:text="剩余" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/ll_main_content"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </ScrollView>
+        </com.example.shipwidget.PullToRefreshLayout>
+
+        <LinearLayout
+            android:id="@+id/bottom_nav"
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:background="@color/w_bg_header"
+            android:gravity="center_vertical">
+
+            <TextView android:id="@+id/nav_live" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="现场作业" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/nav_tomorrow" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="明日计划" android:textSize="13sp" />
+            <TextView android:id="@+id/nav_salary" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="工资" android:textSize="13sp" />
+
+            <ImageButton
+                android:id="@+id/btn_settings"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_settings_circle"
+                android:contentDescription="设置"
+                android:padding="13dp"
+                android:src="@drawable/ic_settings_new"
+                app:tint="@color/w_text_primary" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 右侧设置面板：宽度在代码中固定为屏幕 70%。 -->
+    <FrameLayout
+        android:id="@+id/settings_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <View
+            android:id="@+id/settings_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#66000000" />
+
+        <LinearLayout
+            android:id="@+id/settings_panel"
+            android:layout_width="280dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:orientation="vertical"
+            android:background="@color/w_bg_root"
+            android:elevation="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:gravity="center_vertical"
+                android:paddingStart="8dp"
+                android:paddingEnd="16dp"
+                android:background="@color/w_bg_header">
+
+                <ImageButton
+                    android:id="@+id/btn_settings_back"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_arrow_back"
+                    android:contentDescription="返回"
+                    app:tint="@color/w_text_primary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="设置"
+                    android:textColor="@color/w_text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView android:id="@+id/setting_port" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="码头显示设置" android:textSize="16sp" />
+                <TextView android:id="@+id/setting_salary_account" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资账号设置" android:textSize="16sp" />
+                <TextView android:id="@+id/setting_salary_days" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资强制刷新天数" android:textSize="16sp" />
+                <TextView android:id="@+id/setting_realtime_color" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="实际文字配置" android:textSize="16sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

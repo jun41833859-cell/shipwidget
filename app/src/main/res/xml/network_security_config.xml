@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 针对特定域名允许 HTTP 明文传输 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">haitongauto.com</domain>
+        <domain includeSubdomains="true">wx.haitongauto.com</domain>
+    </domain-config>
+</network-security-config>
