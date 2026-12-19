@@ -65,6 +65,7 @@ class MainActivity : SettingsDialogHost() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
+        applySystemBarStyle()
 
         spinnerFilter = findViewById(R.id.spinner_filter)
         llContent = findViewById(R.id.ll_main_content)
@@ -109,7 +110,7 @@ class MainActivity : SettingsDialogHost() {
         findViewById<TextView>(R.id.nav_tomorrow).setOnClickListener { switchMode(MODE_TOMORROW) }
         findViewById<TextView>(R.id.nav_salary).setOnClickListener { switchMode(MODE_SALARY) }
 
-        findViewById<ImageButton>(R.id.btn_settings).setOnClickListener { openSettingsPanel() }
+        findViewById<TextView>(R.id.btn_settings).setOnClickListener { openSettingsPanel() }
         findViewById<ImageButton>(R.id.btn_settings_back).setOnClickListener { closeSettingsPanel() }
         findViewById<View>(R.id.settings_scrim).setOnClickListener { closeSettingsPanel() }
 
@@ -124,6 +125,10 @@ class MainActivity : SettingsDialogHost() {
 
     override fun onResume() {
         super.onResume()
+        if (::root.isInitialized) {
+            applySystemBarStyle()
+            updateBottomSelection()
+        }
         if (::llContent.isInitialized && settingsOverlay.visibility != View.VISIBLE) {
             renderCurrentMode()
         }
@@ -142,16 +147,82 @@ class MainActivity : SettingsDialogHost() {
             MODE_SALARY -> "💰 工资"
             else -> "🚢 现场作业"
         }
-        updateBottomSelection()
+        updateBottomSelection(animate = !initial)
         renderCurrentMode()
     }
 
-    private fun updateBottomSelection() {
-        val ids = listOf(R.id.nav_live, R.id.nav_tomorrow, R.id.nav_salary)
+    private fun isDarkUi(): Boolean =
+        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    private fun applySystemBarStyle() {
+        // 透明系统栏由根布局背景着色，兼容 Edge-to-Edge。
+        root.setBackgroundColor(Color.parseColor(if (isDarkUi()) "#17191D" else "#F0F0F2"))
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = !isDarkUi()
+            isAppearanceLightNavigationBars = !isDarkUi()
+        }
+    }
+
+    private fun navBackground(color: Int): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = 40.dp().toFloat()
+        setColor(color)
+    }
+
+    private val navColorAnimations = mutableMapOf<Int, android.animation.ValueAnimator>()
+
+    private fun updateBottomSelection(animate: Boolean = false) {
+        val dark = isDarkUi()
+        val normal = Color.parseColor(if (dark) "#E5E7EB" else "#202124")
+        val accent = Color.parseColor(if (dark) "#83A6FF" else "#4778EF")
+        val selectedBg = Color.parseColor(if (dark) "#29364F" else "#E9EDFC")
+        bottomNav.background = navBackground(Color.parseColor(if (dark) "#25282E" else "#FFFFFF"))
+        val ids = listOf(R.id.nav_live, R.id.nav_tomorrow, R.id.nav_salary, R.id.btn_settings)
+        val indicators = listOf(R.id.indicator_live, R.id.indicator_tomorrow, R.id.indicator_salary)
         ids.forEachIndexed { index, id ->
-            findViewById<TextView>(id).apply {
-                setTextColor(if (index == currentMode) Color.parseColor("#1976D2") else Color.parseColor("#667085"))
-                setTypeface(typeface, if (index == currentMode) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            val label = findViewById<TextView>(id)
+            val selected = index == currentMode
+            val color = if (selected) accent else normal
+            val wasSelected = label.isSelected
+            label.isSelected = selected
+            label.setTypeface(android.graphics.Typeface.DEFAULT, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            // 图标和文字仅改变颜色，不参与背景缩放。
+            navColorAnimations.remove(id)?.cancel()
+            fun applyColor(value: Int) {
+                label.setTextColor(value)
+                label.compoundDrawables.forEach { it?.mutate()?.setTint(value) }
+            }
+            if (animate && label.currentTextColor != color) {
+                val animator = android.animation.ValueAnimator.ofObject(
+                    android.animation.ArgbEvaluator(), label.currentTextColor, color
+                )
+                animator.duration = 180L
+                animator.addUpdateListener { applyColor(it.animatedValue as Int) }
+                navColorAnimations[id] = animator
+                animator.start()
+            } else {
+                applyColor(color)
+            }
+            if (index < indicators.size) {
+                val indicator = findViewById<View>(indicators[index])
+                indicator.animate().cancel()
+                indicator.background = navBackground(selectedBg)
+                val targetScale = if (selected) 1f else 0.4f
+                val targetAlpha = if (selected) 1f else 0f
+                if (!animate) {
+                    indicator.scaleX = targetScale
+                    indicator.scaleY = targetScale
+                    indicator.alpha = targetAlpha
+                } else if (selected || wasSelected || indicator.alpha > 0f) {
+                    // 快速切换时从当前动画进度继续，避免背景跳变。
+                    indicator.animate()
+                        .scaleX(targetScale)
+                        .scaleY(targetScale)
+                        .alpha(targetAlpha)
+                        .setDuration(if (selected) 240L else 150L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator(1.5f))
+                        .start()
+                }
             }
         }
     }

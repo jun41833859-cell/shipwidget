@@ -2,6 +2,7 @@ package com.example.shipwidget
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -36,6 +37,7 @@ class PullToRefreshLayout @JvmOverloads constructor(
     private var content: View? = null
     private var downY = 0f
     private var dragging = false
+    private var thresholdReached = false
     private var refreshing = false
     private var touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
@@ -80,6 +82,7 @@ class PullToRefreshLayout @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 downY = ev.rawY
                 dragging = false
+                thresholdReached = false
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -105,7 +108,7 @@ class PullToRefreshLayout @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> {
                 val distance = (event.rawY - downY).coerceAtLeast(0f)
                 val pull = damp(distance)
-                if (pull > 0f) {
+                if (dragging || pull > 0f) {
                     setPullDistance(pull)
                     return true
                 }
@@ -115,6 +118,7 @@ class PullToRefreshLayout @JvmOverloads constructor(
                 if (dragging) {
                     val distance = content?.translationY ?: 0f
                     dragging = false
+                    thresholdReached = false
 
                     if (distance >= triggerDistance) {
                         refreshing = true
@@ -136,7 +140,14 @@ class PullToRefreshLayout @JvmOverloads constructor(
         content?.translationY = clamped
 
         indicator.alpha = (clamped / triggerDistance).coerceIn(0f, 1f)
-        indicator.text = if (clamped >= triggerDistance) {
+        // 仅在从阈值以下进入阈值以上时触发一次系统触感反馈。
+        val reached = clamped >= triggerDistance
+        if (reached && !thresholdReached) {
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        thresholdReached = reached
+
+        indicator.text = if (reached) {
             "松开即开始刷新"
         } else {
             "继续下拉刷新"

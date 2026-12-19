@@ -164,24 +164,105 @@
         <LinearLayout
             android:id="@+id/bottom_nav"
             android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:background="@color/w_bg_header"
-            android:gravity="center_vertical">
-
-            <TextView android:id="@+id/nav_live" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="现场作业" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:id="@+id/nav_tomorrow" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="明日计划" android:textSize="13sp" />
-            <TextView android:id="@+id/nav_salary" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="工资" android:textSize="13sp" />
-
-            <ImageButton
+            android:layout_height="60dp"
+            android:layout_marginStart="20dp"
+            android:layout_marginEnd="20dp"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="10dp"
+            android:padding="4dp"
+            android:elevation="3dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <View
+                    android:id="@+id/indicator_live"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:importantForAccessibility="no" />
+                <TextView
+                    android:id="@+id/nav_live"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="4dp"
+                    android:drawableTop="@drawable/ic_nav_ship"
+                    android:drawablePadding="2dp"
+                    android:text="现场作业"
+                    android:textSize="12sp"
+                    android:singleLine="true"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </FrameLayout>
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <View
+                    android:id="@+id/indicator_tomorrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:importantForAccessibility="no" />
+                <TextView
+                    android:id="@+id/nav_tomorrow"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="4dp"
+                    android:drawableTop="@drawable/ic_nav_calendar"
+                    android:drawablePadding="2dp"
+                    android:text="明日计划"
+                    android:textSize="12sp"
+                    android:singleLine="true"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </FrameLayout>
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <View
+                    android:id="@+id/indicator_salary"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:importantForAccessibility="no" />
+                <TextView
+                    android:id="@+id/nav_salary"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="4dp"
+                    android:drawableTop="@drawable/ic_nav_wallet"
+                    android:drawablePadding="2dp"
+                    android:text="工资"
+                    android:textSize="12sp"
+                    android:singleLine="true"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </FrameLayout>
+            <TextView
                 android:id="@+id/btn_settings"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_settings_circle"
-                android:contentDescription="设置"
-                android:padding="13dp"
-                android:src="@drawable/ic_settings_new"
-                app:tint="@color/w_text_primary" />
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:paddingTop="5dp"
+                android:paddingBottom="4dp"
+                android:drawableTop="@drawable/ic_settings_new"
+                android:drawablePadding="2dp"
+                android:text="设置"
+                android:textSize="12sp"
+                android:singleLine="true"
+                android:clickable="true"
+                android:focusable="true" />
         </LinearLayout>
     </LinearLayout>
 
