@@ -387,6 +387,23 @@ object PrefManager {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             .getString(realtimeColorKey(dark, field), null)
 
+    // ===== 数据字体大小：现场作业 / 明日计划 / 工资 三个界面各设一个 =====
+    // scope: "live" | "tomorrow" | "salary"；单位 sp，默认 13，范围 10～20。
+    const val DEFAULT_FONT_SIZE = 13
+    const val MIN_FONT_SIZE = 10
+    const val MAX_FONT_SIZE = 20
+
+    fun getFontSize(ctx: Context, scope: String): Int =
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .getInt("font_size_$scope", DEFAULT_FONT_SIZE)
+            .coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+
+    fun setFontSize(ctx: Context, scope: String, size: Int) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+            .putInt("font_size_$scope", size.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE))
+            .apply()
+    }
+
     /** hex = null：恢复默认（删除记录）。 */
     fun saveRealtimeTextColor(ctx: Context, dark: Boolean, field: String, hex: String?) {
         val editor = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()

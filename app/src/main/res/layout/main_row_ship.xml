@@ -2,24 +2,24 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="40dp"
-    android:background="#FFFFFF"
+    android:background="@color/w_menu_bg"
     android:gravity="center_vertical"
     android:paddingLeft="12dp"
     android:paddingRight="12dp">
 
     <View android:layout_width="3dp" android:layout_height="24dp"
-        android:background="#1a1a2e" android:layout_marginRight="9dp"/>
+        android:background="@color/w_bar_waigao" android:layout_marginRight="9dp"/>
 
     <TextView android:id="@+id/tv_berth"
         android:layout_width="40dp" android:layout_height="wrap_content"
-        android:textColor="#555" android:textSize="12sp"/>
+        android:textColor="@color/w_text_secondary" android:textSize="12sp"/>
 
     <TextView android:id="@+id/tv_ship_name"
         android:layout_width="0dp" android:layout_height="wrap_content"
         android:layout_weight="2"
         android:ellipsize="end"
         android:singleLine="true"
-        android:textColor="#222" android:textSize="13sp" android:textStyle="bold"/>
+        android:textColor="@color/w_text_primary" android:textSize="13sp" android:textStyle="bold"/>
 
     <LinearLayout
         android:id="@+id/ll_ship_ops"

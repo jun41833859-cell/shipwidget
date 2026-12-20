@@ -8,7 +8,7 @@
 
     <TextView android:id="@+id/tv_op_type"
         android:layout_width="40dp" android:layout_height="wrap_content"
-        android:textColor="#555" android:textSize="12sp"/>
+        android:textColor="@color/w_text_secondary" android:textSize="12sp"/>
 
     <TextView android:id="@+id/tv_actual"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -17,9 +17,9 @@
     <TextView android:id="@+id/tv_plan"
         android:layout_width="0dp" android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:textColor="#888" android:textSize="11sp"/>
+        android:textColor="@color/w_num_plan" android:textSize="11sp"/>
 
     <TextView android:id="@+id/tv_remaining"
         android:layout_width="40dp" android:layout_height="wrap_content"
-        android:textColor="#e87722" android:textSize="12sp" android:gravity="end"/>
+        android:textColor="@color/w_live_remaining" android:textSize="12sp" android:gravity="end"/>
 </LinearLayout>

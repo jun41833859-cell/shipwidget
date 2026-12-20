@@ -24,6 +24,9 @@ abstract class SettingsDialogHost : AppCompatActivity() {
     /** 勾选「码头显示」并确定后回调；主程序界面在这里刷新列表。 */
     protected open fun onPortSettingsChanged() {}
 
+    /** 修改「字体大小」并保存后回调；主程序界面在这里按新字号重绘当前页。 */
+    protected open fun onFontSizeChanged() {}
+
     protected fun android.app.AlertDialog.showTracked() {
         shownDialogs.add(this)
         setOnDismissListener {
@@ -52,6 +55,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             1 -> showSalaryAccountDialog()
             2 -> showForceRefreshDaysDialog()
             3 -> showRealtimeTextColorDialog()
+            4 -> showFontSizeDialog()
         }
     }
 
@@ -63,7 +67,8 @@ abstract class SettingsDialogHost : AppCompatActivity() {
                     "码头显示设置",
                     "工资账号设置",
                     "工资强制刷新天数",
-                    "实际文字配置"
+                    "实际文字配置",
+                    "字体大小"
                 )
             ) { _, which ->
                 when (which) {
@@ -71,6 +76,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
                     1 -> showSalaryAccountDialog()
                     2 -> showForceRefreshDaysDialog()
                     3 -> showRealtimeTextColorDialog()
+                    4 -> showFontSizeDialog()
                 }
             }
             .showTracked()
@@ -202,6 +208,89 @@ abstract class SettingsDialogHost : AppCompatActivity() {
                 PrefManager.setSalaryForceRefreshDays(this, days)
                 Toast.makeText(this, "已保存为 $days 天（下次同步生效）", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
+            }
+        }
+        dialog.showTracked()
+    }
+
+    /** 字体大小：现场作业 / 明日计划 / 工资 各设一个，可输入数字，也可点 － / ＋。 */
+    private fun showFontSizeDialog() {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val scopes = listOf("live" to "现场作业", "tomorrow" to "明日计划", "salary" to "工资")
+        val inputs = mutableMapOf<String, EditText>()
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(TextView(this@SettingsDialogHost).apply {
+                text = "数据展示字号，单位 sp，范围 ${PrefManager.MIN_FONT_SIZE}～${PrefManager.MAX_FONT_SIZE}，默认 ${PrefManager.DEFAULT_FONT_SIZE}。三个界面分别保存。"
+                textSize = 12f
+            })
+        }
+
+        scopes.forEach { (scope, label) ->
+            val et = EditText(this).apply {
+                setText(PrefManager.getFontSize(this@SettingsDialogHost, scope).toString())
+                setSelection(text.length)
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                gravity = android.view.Gravity.CENTER
+            }
+            inputs[scope] = et
+            fun step(delta: Int) {
+                val cur = et.text.toString().toIntOrNull() ?: PrefManager.DEFAULT_FONT_SIZE
+                et.setText((cur + delta).coerceIn(PrefManager.MIN_FONT_SIZE, PrefManager.MAX_FONT_SIZE).toString())
+                et.setSelection(et.text.length)
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(TextView(this@SettingsDialogHost).apply {
+                    text = label
+                    textSize = 15f
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(Button(this@SettingsDialogHost).apply {
+                    text = "－"
+                    setOnClickListener { step(-1) }
+                }, LinearLayout.LayoutParams((52 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(et, LinearLayout.LayoutParams((64 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(Button(this@SettingsDialogHost).apply {
+                    text = "＋"
+                    setOnClickListener { step(1) }
+                }, LinearLayout.LayoutParams((52 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
+            box.addView(row)
+        }
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("字体大小")
+            .setView(box)
+            .setPositiveButton("保存", null)
+            .setNeutralButton("恢复默认", null)
+            .setNegativeButton("取消", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val values = scopes.map { (scope, label) ->
+                    val v = inputs[scope]?.text.toString().toIntOrNull()
+                    if (v == null || v !in PrefManager.MIN_FONT_SIZE..PrefManager.MAX_FONT_SIZE) {
+                        Toast.makeText(this, "$label 请输入 ${PrefManager.MIN_FONT_SIZE}～${PrefManager.MAX_FONT_SIZE} 的整数", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    scope to v
+                }
+                values.forEach { (scope, v) -> PrefManager.setFontSize(this, scope, v) }
+                Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show()
+                onFontSizeChanged()
+                dialog.dismiss()
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                scopes.forEach { (scope, _) ->
+                    PrefManager.setFontSize(this, scope, PrefManager.DEFAULT_FONT_SIZE)
+                    inputs[scope]?.setText(PrefManager.DEFAULT_FONT_SIZE.toString())
+                }
+                Toast.makeText(this, "已恢复默认 ${PrefManager.DEFAULT_FONT_SIZE}sp", Toast.LENGTH_SHORT).show()
+                onFontSizeChanged()
             }
         }
         dialog.showTracked()

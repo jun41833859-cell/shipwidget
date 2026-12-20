@@ -66,4 +66,6 @@
     <color name="w_refresh_icon">#5A6A8F</color>
     <!-- 行卡片底色，对应 Light.BG_ROW_EVEN -->
     <color name="w_row_card_bg">#EBF0FB</color>
+    <!-- 现场作业剩余数字 -->
+    <color name="w_live_remaining">#E87722</color>
 </resources>

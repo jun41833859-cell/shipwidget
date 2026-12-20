@@ -328,6 +328,7 @@
                 <TextView android:id="@+id/setting_salary_account" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资账号设置" android:textSize="16sp" />
                 <TextView android:id="@+id/setting_salary_days" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资强制刷新天数" android:textSize="16sp" />
                 <TextView android:id="@+id/setting_realtime_color" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="实际文字配置" android:textSize="16sp" />
+                <TextView android:id="@+id/setting_font_size" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="字体大小" android:textSize="16sp" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

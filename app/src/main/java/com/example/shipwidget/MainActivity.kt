@@ -125,6 +125,7 @@ class MainActivity : SettingsDialogHost() {
         findViewById<TextView>(R.id.setting_salary_account).setOnClickListener { showSettingItem(1) }
         findViewById<TextView>(R.id.setting_salary_days).setOnClickListener { showSettingItem(2) }
         findViewById<TextView>(R.id.setting_realtime_color).setOnClickListener { showSettingItem(3) }
+        findViewById<TextView>(R.id.setting_font_size).setOnClickListener { showSettingItem(4) }
 
         pullToRefresh.setOnRefreshListener { refreshCurrentMode(fromPull = true) }
         switchMode(MODE_LIVE, initial = true)
@@ -144,6 +145,20 @@ class MainActivity : SettingsDialogHost() {
     override fun onPortSettingsChanged() {
         renderCurrentMode()
     }
+
+    override fun onFontSizeChanged() {
+        if (::llContent.isInitialized) renderCurrentMode()
+    }
+
+    /** 当前界面的数据字号（sp）；三个界面各设一个，默认 13。 */
+    private fun fontSizeFor(mode: Int = currentMode): Int = PrefManager.getFontSize(
+        this,
+        when (mode) {
+            MODE_TOMORROW -> "tomorrow"
+            MODE_SALARY -> "salary"
+            else -> "live"
+        }
+    )
 
     private fun switchMode(mode: Int, initial: Boolean = false) {
         if (!initial && currentMode == mode) return
@@ -372,7 +387,17 @@ class MainActivity : SettingsDialogHost() {
             addEmptyRow("该码头暂无作业数据")
             return
         }
-        llContent.addView(inflater.inflate(R.layout.main_row_header, llContent, false))
+        val liveFont = fontSizeFor(MODE_LIVE)
+        val header = inflater.inflate(R.layout.main_row_header, llContent, false)
+        header.layoutParams = header.layoutParams.apply {
+            height = (32f * liveFont / PrefManager.DEFAULT_FONT_SIZE * resources.displayMetrics.density + 0.5f).toInt()
+        }
+        fun applyHeaderFont(view: View) {
+            if (view is TextView) view.textSize = (liveFont - 1).toFloat()
+            if (view is ViewGroup) for (i in 0 until view.childCount) applyHeaderFont(view.getChildAt(i))
+        }
+        applyHeaderFont(header)
+        llContent.addView(header)
         visiblePorts.forEach { port ->
             val byBerth = (port.statisticsList ?: emptyList()).groupBy { it.vbtDesc ?: "未知泊位" }
             byBerth.forEach { (berth, ships) ->
@@ -382,27 +407,40 @@ class MainActivity : SettingsDialogHost() {
                 val byShip = ships.groupBy { (it.spmVvyDesc ?: "未知船舶").substringBefore("/").trim() }
                 byShip.forEach { (shipName, group) ->
                     val row = inflater.inflate(R.layout.main_row_ship, llContent, false)
-                    if (group.size > 1) {
-                        val heightDp = 58 + (group.size - 2) * 24
-                        row.layoutParams = row.layoutParams.apply {
-                            height = (heightDp * resources.displayMetrics.density + 0.5f).toInt()
-                        }
+                    val baseHeightDp = if (group.size > 1) 58 + (group.size - 2) * 24 else 40
+                    row.layoutParams = row.layoutParams.apply {
+                        height = (baseHeightDp.toFloat() * liveFont / PrefManager.DEFAULT_FONT_SIZE *
+                            resources.displayMetrics.density + 0.5f).toInt()
                     }
-                    row.findViewById<TextView>(R.id.tv_berth).text = if (berth.length > 2) berth.substring(0, 2) else berth
-                    row.findViewById<TextView>(R.id.tv_ship_name).text = shipName
+                    row.findViewById<TextView>(R.id.tv_berth).apply {
+                        text = if (berth.length > 2) berth.substring(0, 2) else berth
+                        textSize = (liveFont - 1).toFloat()
+                    }
+                    row.findViewById<TextView>(R.id.tv_ship_name).apply {
+                        text = shipName
+                        textSize = liveFont.toFloat()
+                    }
                     val opsBox = row.findViewById<LinearLayout>(R.id.ll_ship_ops)
                     group.forEach { ship ->
                         val opRow = inflater.inflate(R.layout.main_row_ship_op, opsBox, false)
-                        opRow.findViewById<TextView>(R.id.tv_op_type).text =
-                            if (ship.operateTypeDesc == "卸") "⬇ 卸" else "⬆ 装"
+                        opRow.findViewById<TextView>(R.id.tv_op_type).apply {
+                            text = if (ship.operateTypeDesc == "卸") "⬇ 卸" else "⬆ 装"
+                            textSize = (liveFont - 1).toFloat()
+                        }
                         fun strip(v: String?): String = v?.substringBefore("+")?.trim() ?: "0"
                         opRow.findViewById<TextView>(R.id.tv_actual).apply {
+                            textSize = (liveFont - 1).toFloat()
                             text = strip(ship.actualLoadAndUnloadNum)
                             setTextColor(runCatching { Color.parseColor(ship.colorValue ?: "#0F1B33") }.getOrDefault(Color.parseColor("#0F1B33")))
                         }
-                        opRow.findViewById<TextView>(R.id.tv_plan).text = "/ ${strip(ship.planLoadAndUnloadNum)}"
-                        opRow.findViewById<TextView>(R.id.tv_remaining).text =
-                            (num(ship.planLoadAndUnloadNum) - num(ship.actualLoadAndUnloadNum)).coerceAtLeast(0).toString()
+                        opRow.findViewById<TextView>(R.id.tv_plan).apply {
+                            text = "/ ${strip(ship.planLoadAndUnloadNum)}"
+                            textSize = (liveFont - 2).toFloat()
+                        }
+                        opRow.findViewById<TextView>(R.id.tv_remaining).apply {
+                            text = (num(ship.planLoadAndUnloadNum) - num(ship.actualLoadAndUnloadNum)).coerceAtLeast(0).toString()
+                            textSize = (liveFont - 1).toFloat()
+                        }
                         opsBox.addView(opRow)
                     }
                     llContent.addView(row)
@@ -779,15 +817,20 @@ class MainActivity : SettingsDialogHost() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(14, 10, 14, 10)
-        background = GradientDrawable().apply { cornerRadius = 12.dp().toFloat(); setColor(Color.parseColor("#10000000")) }
+        background = GradientDrawable().apply {
+            cornerRadius = 12.dp().toFloat()
+            setColor(getColor(R.color.w_menu_bg))
+            setStroke(1.dp(), getColor(R.color.w_divider))
+        }
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(10.dp(), 6.dp(), 10.dp(), 2.dp()) }
         layoutParams = lp
     }
 
     private fun text(value: String, size: Int, bold: Boolean): TextView = TextView(this).apply {
         text = value
-        textSize = size.toFloat()
-        setTextColor(Color.parseColor("#0F1B33"))
+        // size 是默认字号 13 时的相对大小；按当前界面设置的字号整体偏移。
+        textSize = (size + fontSizeFor() - PrefManager.DEFAULT_FONT_SIZE).toFloat()
+        setTextColor(getColor(R.color.w_text_primary))
         if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
         setPadding(0, 2.dp(), 0, 2.dp())
     }

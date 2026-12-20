@@ -10,7 +10,7 @@
     <color name="w_divider">#2C3857</color>
 
     <!-- 文字 -->
-    <color name="w_text_primary">#F4F7FF</color>
+    <color name="w_text_primary">#DCE6F5</color>
     <color name="w_text_secondary">#9FB0D4</color>
     <color name="w_text_timestamp">#E8F0FF</color>
     <color name="w_text_empty">#88FFFFFF</color>
@@ -61,5 +61,6 @@
 
     <!-- 下拉菜单底板 / 按下波纹 -->
     <color name="w_menu_bg">#1C2745</color>
+    <color name="w_live_remaining">#F0A35E</color>
     <color name="w_ripple">#33FFFFFF</color>
 </resources>
