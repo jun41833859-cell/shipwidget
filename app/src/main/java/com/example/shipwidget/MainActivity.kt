@@ -493,25 +493,58 @@ class MainActivity : SettingsDialogHost() {
      * 合并行里装、卸航次不同时逐行显示；匹配不到时明确提示，不编造时间。
      */
     private fun berthTimeText(group: List<ShipStatistics>): String {
-        val plans = PrefManager.getBerthTimes(this)
-        fun normShip(s: String) = s.replace(" ", "").trim()
-        fun normVoyage(s: String) = s.replace(" ", "")
-            .substringBefore("(").substringBefore("（").trim().uppercase()
+        val records = PrefManager.getBerthTimes(this)
+        fun normShip(s: String) = PrefManager.normalizeShipName(s)
+        fun normVoyage(s: String) = PrefManager.normalizeVoyage(s)
         fun fmt(time: String) = when {
             time.isBlank() -> "--"
             time.length >= 16 -> time.substring(5, 16)
             else -> time
         }
+        // 船名精确相等，或一方包含另一方（如“开元口”对“开元口轮”）且航次相同。
+        fun shipMatches(recordShip: String, shipName: String): Boolean {
+            val a = normShip(recordShip)
+            return a.isNotEmpty() && shipName.isNotEmpty() &&
+                (a == shipName || a.contains(shipName) || shipName.contains(a))
+        }
         val lines = group.map { ship ->
             val desc = ship.spmVvyDesc.orEmpty()
             val shipName = normShip(desc.substringBefore("/"))
             val voyage = normVoyage(desc.substringAfter("/", ""))
-            val plan = plans.firstOrNull {
+            var plan = records.firstOrNull {
                 normShip(it.shipName) == shipName && normVoyage(it.voyage) == voyage
-            } ?: plans.singleOrNull { normShip(it.shipName) == shipName }
+            } ?: records.firstOrNull {
+                shipMatches(it.shipName, shipName) && normVoyage(it.voyage) == voyage
+            } ?: records.singleOrNull { normShip(it.shipName) == shipName }
+            if (plan == null) {
+                // 自愈：靠离泊缓存没有时，去明日计划整表缓存找，找到就补回缓存。
+                val whole = PrefManager.getNextDayPlanResponse(this)?.plans.orEmpty()
+                val found = whole.firstOrNull {
+                    normShip(it.shipName) == shipName && normVoyage(it.voyage) == voyage
+                } ?: whole.firstOrNull {
+                    shipMatches(it.shipName, shipName) && normVoyage(it.voyage) == voyage
+                } ?: whole.singleOrNull { normShip(it.shipName) == shipName }
+                if (found != null) {
+                    PrefManager.backfillBerthTime(this, found)
+                    plan = PrefManager.BerthTimeRecord(
+                        shipName = found.shipName,
+                        voyage = normVoyage(found.voyage),
+                        arrivalTime = found.arrivalTime,
+                        departureTime = found.departureTime
+                    )
+                }
+            }
             val op = if (ship.operateTypeDesc == "卸") "卸" else "装"
             if (plan == null) {
-                "$op $voyage  暂无靠离泊时间（明日计划未匹配）"
+                // 诊断：显示缓存条数和船名含首字的记录，便于定位对不上的原因。
+                val firstChar = shipName.firstOrNull()?.toString().orEmpty()
+                val similar = records
+                    .filter { firstChar.isNotEmpty() && normShip(it.shipName).contains(firstChar) }
+                    .take(5)
+                    .joinToString("、") { "${it.shipName}/${it.voyage}" }
+                    .ifBlank { "无" }
+                "$op $voyage  暂无靠离泊时间（明日计划未匹配）\n" +
+                    "诊断：靠离泊缓存${records.size}条，船名含「$firstChar」：$similar"
             } else {
                 "$op $voyage  靠 ${fmt(plan.arrivalTime)}   离 ${fmt(plan.departureTime)}"
             }

@@ -83,7 +83,9 @@ object PrefManager {
 
     private const val KEY_BERTH_TIME_CACHE = "berth_time_cache"
 
-    fun normalizeShipName(s: String): String = s.replace(" ", "").trim()
+    /** 去掉所有空白（含全角空格）和不可见字符，避免两边船名看着一样却比不相等。 */
+    fun normalizeShipName(s: String): String =
+        s.filter { !it.isWhitespace() && !it.isISOControl() && it != '\u3000' && it != '\u00A0' && it != '\uFEFF' }
 
     fun normalizeVoyage(s: String): String = s.replace(" ", "")
         .substringBefore("(").substringBefore("（").trim().uppercase()
@@ -112,11 +114,17 @@ object PrefManager {
             saveBerthCache(ctx, seeded)
             return seeded
         }
-        return try {
+        val parsed = try {
             gson.fromJson<Map<String, BerthTimeRecord>>(
                 json, object : TypeToken<Map<String, BerthTimeRecord>>() {}.type
-            )?.toMutableMap() ?: mutableMapOf()
-        } catch (e: Exception) { mutableMapOf() }
+            )
+        } catch (e: Exception) { null }
+        // 按当前规范化规则重建键，兼容旧版本存下的键，避免清理时误判已离开现场。
+        val rebuilt = mutableMapOf<String, BerthTimeRecord>()
+        parsed?.values?.forEach { record ->
+            rebuilt[berthKey(record.shipName, record.voyage)] = record
+        }
+        return rebuilt
     }
 
     private fun saveBerthCache(ctx: Context, cache: Map<String, BerthTimeRecord>) {
@@ -177,6 +185,11 @@ object PrefManager {
     /** 现场作业点船展开时读取的靠离泊记录。 */
     fun getBerthTimes(ctx: Context): List<BerthTimeRecord> =
         loadBerthCache(ctx).values.toList()
+
+    /** 自愈补回：点击时从明日计划整表找到记录后，合并回靠离泊缓存。 */
+    fun backfillBerthTime(ctx: Context, plan: NextDayPlan) {
+        upsertBerthTimes(ctx, listOf(plan))
+    }
 
     /** 是否已有可用的"下昼夜计划"缓存（widget 明日计划模式据此决定是否显示空态）。 */
     fun hasNextDayPlan(ctx: Context): Boolean =
