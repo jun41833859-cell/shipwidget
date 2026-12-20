@@ -3,6 +3,8 @@ package com.example.shipwidget
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -33,7 +35,6 @@ class MainActivity : SettingsDialogHost() {
     private lateinit var tvLastUpdate: TextView
     private lateinit var tvStatus: TextView
     private lateinit var pullToRefresh: PullToRefreshLayout
-    private lateinit var tableHeader: View
     private lateinit var allControls: View
     private lateinit var tomorrowControls: View
     private lateinit var bottomNav: View
@@ -71,8 +72,14 @@ class MainActivity : SettingsDialogHost() {
         llContent = findViewById(R.id.ll_main_content)
         tvLastUpdate = findViewById(R.id.tv_last_update)
         tvStatus = findViewById(R.id.tv_status)
+        tvStatus.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                tvStatus.visibility = if (s.isNullOrBlank()) View.GONE else View.VISIBLE
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
         pullToRefresh = findViewById(R.id.pull_to_refresh)
-        tableHeader = findViewById(R.id.table_header)
         allControls = findViewById(R.id.all_controls)
         tomorrowControls = findViewById(R.id.tomorrow_controls)
         bottomNav = findViewById(R.id.bottom_nav)
@@ -157,8 +164,10 @@ class MainActivity : SettingsDialogHost() {
 
     private fun applySystemBarStyle() {
         // 透明系统栏由根布局背景着色，兼容 Edge-to-Edge。
-        root.setBackgroundColor(Color.parseColor(if (isDarkUi()) "#17191D" else "#F0F0F2"))
-        WindowCompat.getInsetsController(window, root).apply {
+            val bg = getColor(R.color.w_bg_root)
+            root.setBackgroundColor(bg)
+            window.navigationBarColor = bg
+            WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = !isDarkUi()
             isAppearanceLightNavigationBars = !isDarkUi()
         }
@@ -320,7 +329,6 @@ class MainActivity : SettingsDialogHost() {
     private fun renderLive() {
         allControls.visibility = View.VISIBLE
         tomorrowControls.visibility = View.GONE
-        tableHeader.visibility = View.VISIBLE
         tvLastUpdate.text = "更新 ${PrefManager.getLastUpdate(this)}"
         llContent.removeAllViews()
         val response = PrefManager.getApiData(this)
@@ -358,29 +366,45 @@ class MainActivity : SettingsDialogHost() {
             val filtered = currentFilter == "全部" || port.pamDesc == currentFilter
             enabled && filtered
         }
+        val portLabel = visiblePorts.mapNotNull { it.pamDesc }.distinct().joinToString("·")
+        findViewById<TextView>(R.id.tv_current_port).text = if (portLabel.isBlank()) "" else "📍 $portLabel"
         if (visiblePorts.isEmpty()) {
             addEmptyRow("该码头暂无作业数据")
             return
         }
+        llContent.addView(inflater.inflate(R.layout.main_row_header, llContent, false))
         visiblePorts.forEach { port ->
-            val portHeader = inflater.inflate(R.layout.main_row_port, llContent, false)
-            portHeader.findViewById<TextView>(R.id.tv_port_name).text = "📍 ${port.pamDesc ?: "未知码头"}"
-            llContent.addView(portHeader)
             val byBerth = (port.statisticsList ?: emptyList()).groupBy { it.vbtDesc ?: "未知泊位" }
             byBerth.forEach { (berth, ships) ->
-                ships.forEach { ship ->
+                fun num(v: String?): Int = v?.replace(",", "")?.replace("吨", "")?.replace("辆", "")?.substringBefore("+")?.trim()?.toDoubleOrNull()?.toInt() ?: 0
+                // 同一泊位、同一船名合并为一行：只显示船名，数字不相加，
+                // 不同作业上下排列；两项作业时行高为普通行的 1.7 倍（44dp -> 75dp）。
+                val byShip = ships.groupBy { (it.spmVvyDesc ?: "未知船舶").substringBefore("/").trim() }
+                byShip.forEach { (shipName, group) ->
                     val row = inflater.inflate(R.layout.main_row_ship, llContent, false)
-                    row.findViewById<TextView>(R.id.tv_berth).text = if (berth.length > 2) berth.substring(0, 2) else berth
-                    row.findViewById<TextView>(R.id.tv_ship_name).text = ship.spmVvyDesc ?: "未知船舶"
-                    row.findViewById<TextView>(R.id.tv_op_type).text = if (ship.operateTypeDesc == "卸") "⬇ 卸" else "⬆ 装"
-                    fun strip(v: String?): String = v?.substringBefore("+")?.trim() ?: "0"
-                    row.findViewById<TextView>(R.id.tv_actual).apply {
-                        text = strip(ship.actualLoadAndUnloadNum)
-                        setTextColor(runCatching { Color.parseColor(ship.colorValue ?: "#0F1B33") }.getOrDefault(Color.parseColor("#0F1B33")))
+                    if (group.size > 1) {
+                        val heightDp = 58 + (group.size - 2) * 24
+                        row.layoutParams = row.layoutParams.apply {
+                            height = (heightDp * resources.displayMetrics.density + 0.5f).toInt()
+                        }
                     }
-                    row.findViewById<TextView>(R.id.tv_plan).text = "/ ${strip(ship.planLoadAndUnloadNum)}"
-                    fun num(v: String?): Int = v?.replace(",", "")?.replace("吨", "")?.replace("辆", "")?.substringBefore("+")?.trim()?.toDoubleOrNull()?.toInt() ?: 0
-                    row.findViewById<TextView>(R.id.tv_remaining).text = (num(ship.planLoadAndUnloadNum) - num(ship.actualLoadAndUnloadNum)).coerceAtLeast(0).toString()
+                    row.findViewById<TextView>(R.id.tv_berth).text = if (berth.length > 2) berth.substring(0, 2) else berth
+                    row.findViewById<TextView>(R.id.tv_ship_name).text = shipName
+                    val opsBox = row.findViewById<LinearLayout>(R.id.ll_ship_ops)
+                    group.forEach { ship ->
+                        val opRow = inflater.inflate(R.layout.main_row_ship_op, opsBox, false)
+                        opRow.findViewById<TextView>(R.id.tv_op_type).text =
+                            if (ship.operateTypeDesc == "卸") "⬇ 卸" else "⬆ 装"
+                        fun strip(v: String?): String = v?.substringBefore("+")?.trim() ?: "0"
+                        opRow.findViewById<TextView>(R.id.tv_actual).apply {
+                            text = strip(ship.actualLoadAndUnloadNum)
+                            setTextColor(runCatching { Color.parseColor(ship.colorValue ?: "#0F1B33") }.getOrDefault(Color.parseColor("#0F1B33")))
+                        }
+                        opRow.findViewById<TextView>(R.id.tv_plan).text = "/ ${strip(ship.planLoadAndUnloadNum)}"
+                        opRow.findViewById<TextView>(R.id.tv_remaining).text =
+                            (num(ship.planLoadAndUnloadNum) - num(ship.actualLoadAndUnloadNum)).coerceAtLeast(0).toString()
+                        opsBox.addView(opRow)
+                    }
                     llContent.addView(row)
                 }
             }
@@ -390,7 +414,6 @@ class MainActivity : SettingsDialogHost() {
     private fun renderTomorrow() {
         allControls.visibility = View.GONE
         tomorrowControls.visibility = View.VISIBLE
-        tableHeader.visibility = View.GONE
         val area = NextDayPlanArea.fromKey(PrefManager.getNextDayArea(this, APP_INSTANCE_ID))
         isUpdatingAreaSpinner = true
         findViewById<Spinner>(R.id.spinner_tomorrow_area).setSelection(NextDayPlanArea.values().indexOf(area).coerceAtLeast(0), false)
@@ -441,7 +464,6 @@ class MainActivity : SettingsDialogHost() {
     private fun renderSalary() {
         allControls.visibility = View.GONE
         tomorrowControls.visibility = View.GONE
-        tableHeader.visibility = View.GONE
         tvLastUpdate.text = "同步 ${PrefManager.getSalaryLastSync(this).ifBlank { "--" }}"
         llContent.removeAllViews()
 

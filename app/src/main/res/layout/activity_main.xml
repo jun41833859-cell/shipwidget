@@ -37,19 +37,22 @@
                 android:layout_height="wrap_content"
                 android:text="更新 --"
                 android:textColor="@color/w_text_timestamp"
-                android:textSize="11sp"
+                android:textSize="14sp"
                 android:paddingEnd="8dp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/tv_status"
             android:layout_width="match_parent"
-            android:layout_height="24dp"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
             android:textColor="@color/w_text_secondary"
-            android:textSize="11sp" />
+            android:textSize="12sp"
+            android:visibility="gone" />
 
         <com.example.shipwidget.PullToRefreshLayout
             android:id="@+id/pull_to_refresh"
@@ -73,7 +76,7 @@
                     <LinearLayout
                         android:id="@+id/all_controls"
                         android:layout_width="match_parent"
-                        android:layout_height="50dp"
+                        android:layout_height="44dp"
                         android:gravity="center_vertical"
                         android:paddingStart="12dp"
                         android:paddingEnd="12dp">
@@ -88,10 +91,26 @@
 
                         <Spinner
                             android:id="@+id/spinner_filter"
-                            android:layout_width="0dp"
+                            android:layout_width="110dp"
                             android:layout_height="42dp"
-                            android:layout_weight="1"
                             android:layout_marginStart="6dp" />
+
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <TextView
+                            android:id="@+id/tv_current_port"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:ellipsize="end"
+                            android:maxWidth="120dp"
+                            android:singleLine="true"
+                            android:textColor="@color/w_text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
 
                         <Button
                             android:id="@+id/btn_live_refresh"
@@ -105,7 +124,7 @@
                     <LinearLayout
                         android:id="@+id/tomorrow_controls"
                         android:layout_width="match_parent"
-                        android:layout_height="50dp"
+                        android:layout_height="44dp"
                         android:gravity="center_vertical"
                         android:paddingStart="12dp"
                         android:paddingEnd="12dp"
@@ -135,22 +154,6 @@
                             android:textSize="12sp" />
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:id="@+id/table_header"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:background="@color/w_bg_header"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:gravity="center_vertical">
-
-                        <TextView android:layout_width="40dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="泊位" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
-                        <TextView android:layout_width="40dp" android:layout_height="wrap_content" android:text="装/卸" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="2" android:text="船名/航次" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="实际" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="/计划" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
-                        <TextView android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end" android:text="剩余" android:textColor="@color/w_text_secondary" android:textSize="12sp" />
-                    </LinearLayout>
 
                     <LinearLayout
                         android:id="@+id/ll_main_content"
