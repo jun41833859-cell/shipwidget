@@ -26,41 +26,6 @@
         </activity>
 
         <!-- 工资查询条件选择器：透明 Activity，仅由 widget 查询栏启动 -->
-        <activity
-            android:name=".SalaryPickerActivity"
-            android:exported="false"
-            android:theme="@style/Theme.SalaryPicker"
-            android:taskAffinity=""
-            android:excludeFromRecents="true"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
-
-        <!-- 桌面 AppWidget 已停用：现在所有数据显示统一在 MainActivity 内。 -->
-        <service
-            android:name=".ShipRemoteViewsService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-        <!-- 「明日计划」专用列表服务：数据来自 /DayPlan/Next，与「全部」标签完全分离 -->
-        <service
-            android:name=".NextDayPlanRemoteViewsService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-
-
-        <!-- 「工资」专用列表服务：数据来自 Room -->
-        <service
-            android:name=".SalaryRemoteViewsService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-        <activity
-            android:name=".WidgetSettingsActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:taskAffinity=""
-            android:theme="@style/Theme.WidgetSettingsTransparent"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|fontScale|locale|layoutDirection" />
 
     </application>
 
