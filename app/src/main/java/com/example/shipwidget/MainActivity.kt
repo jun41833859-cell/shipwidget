@@ -48,6 +48,12 @@ class MainActivity : SettingsDialogHost() {
     private var isRefreshing = false
     private var currentMode = MODE_LIVE
 
+    // 现场作业点击船舶展开的靠离泊行（同一时间只展开一艘，5 秒后自动收起）
+    private var expandedBerthRow: View? = null
+    private var expandedBerthView: View? = null
+    private val berthHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val collapseBerthRunnable = Runnable { collapseBerthTime() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -345,6 +351,7 @@ class MainActivity : SettingsDialogHost() {
         allControls.visibility = View.VISIBLE
         tomorrowControls.visibility = View.GONE
         tvLastUpdate.text = "更新 ${PrefManager.getLastUpdate(this)}"
+        collapseBerthTime()
         llContent.removeAllViews()
         val response = PrefManager.getApiData(this)
         if (response == null) {
@@ -443,10 +450,73 @@ class MainActivity : SettingsDialogHost() {
                         }
                         opsBox.addView(opRow)
                     }
+                    row.isClickable = true
+                    row.setOnClickListener { toggleBerthTime(row, group, liveFont) }
                     llContent.addView(row)
                 }
             }
         }
+    }
+
+    /** 点击船舶行：在该行下方展开靠离泊时间，5 秒后自动收起，再点立即收起。 */
+    private fun toggleBerthTime(row: View, group: List<ShipStatistics>, liveFont: Int) {
+        if (expandedBerthRow === row) {
+            collapseBerthTime()
+            return
+        }
+        collapseBerthTime()
+        val detail = TextView(this).apply {
+            text = berthTimeText(group)
+            textSize = (liveFont - 1).toFloat()
+            setTextColor(getColor(R.color.w_text_secondary))
+            setBackgroundColor(getColor(R.color.w_menu_bg))
+            setPadding(64.dp(), 6.dp(), 12.dp(), 8.dp())
+            setLineSpacing(0f, 1.15f)
+        }
+        val index = llContent.indexOfChild(row)
+        if (index < 0) return
+        llContent.addView(detail, index + 1)
+        expandedBerthRow = row
+        expandedBerthView = detail
+        berthHandler.postDelayed(collapseBerthRunnable, 5_000L)
+    }
+
+    private fun collapseBerthTime() {
+        berthHandler.removeCallbacks(collapseBerthRunnable)
+        expandedBerthView?.let { llContent.removeView(it) }
+        expandedBerthView = null
+        expandedBerthRow = null
+    }
+
+    /**
+     * 靠离泊时间来自明日计划缓存，按船名 + 航次匹配。
+     * 合并行里装、卸航次不同时逐行显示；匹配不到时明确提示，不编造时间。
+     */
+    private fun berthTimeText(group: List<ShipStatistics>): String {
+        val plans = PrefManager.getNextDayPlanResponse(this)?.plans.orEmpty()
+        fun normShip(s: String) = s.replace(" ", "").trim()
+        fun normVoyage(s: String) = s.replace(" ", "")
+            .substringBefore("(").substringBefore("（").trim().uppercase()
+        fun fmt(time: String) = when {
+            time.isBlank() -> "--"
+            time.length >= 16 -> time.substring(5, 16)
+            else -> time
+        }
+        val lines = group.map { ship ->
+            val desc = ship.spmVvyDesc.orEmpty()
+            val shipName = normShip(desc.substringBefore("/"))
+            val voyage = normVoyage(desc.substringAfter("/", ""))
+            val plan = plans.firstOrNull {
+                normShip(it.shipName) == shipName && normVoyage(it.voyage) == voyage
+            } ?: plans.singleOrNull { normShip(it.shipName) == shipName }
+            val op = if (ship.operateTypeDesc == "卸") "卸" else "装"
+            if (plan == null) {
+                "$op $voyage  暂无靠离泊时间（明日计划未匹配）"
+            } else {
+                "$op $voyage  靠 ${fmt(plan.arrivalTime)}   离 ${fmt(plan.departureTime)}"
+            }
+        }.distinct()
+        return lines.joinToString("\n")
     }
 
     private fun renderTomorrow() {
