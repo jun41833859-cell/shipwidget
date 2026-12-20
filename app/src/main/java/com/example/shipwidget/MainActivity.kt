@@ -564,8 +564,8 @@ class MainActivity : SettingsDialogHost() {
         val box = card()
         box.addView(text("${plan.berth}  ${plan.berthNo}    ${plan.shipName}", 14, true))
         box.addView(text(plan.voyage.ifBlank { "--" } + if (plan.opType.isNotBlank()) "  ${plan.opType}" else "", 12, false))
-        box.addView(text("靠 ${shortTime(plan.arrivalTime)}   离 ${shortTime(plan.departureTime)}", 12, false))
-        box.addView(text("开 ${shortTime(plan.startTime)}   完 ${shortTime(plan.endTime)}   ${plan.cargo}", 12, false))
+        box.addView(text("靠 ${dateTime(plan.arrivalTime)}   离 ${dateTime(plan.departureTime)}", 12, false))
+        box.addView(text("开 ${dateTime(plan.startTime)}   完 ${dateTime(plan.endTime)}   ${plan.cargo}", 12, false))
         return box
     }
 
@@ -905,7 +905,15 @@ class MainActivity : SettingsDialogHost() {
         setPadding(0, 2.dp(), 0, 2.dp())
     }
 
-    private fun shortTime(value: String): String = if (value.length >= 16) value.substring(11, 16) else value.ifBlank { "--" }
+    /** "2026-12-21 06:30" -> "12月21日 06:30"；格式异常时原样返回，空值显示 --。 */
+    private fun dateTime(value: String): String {
+        val v = value.trim()
+        if (v.isEmpty()) return "--"
+        if (v.length < 16 || v[4] != '-' || v[7] != '-') return v
+        val month = v.substring(5, 7).toIntOrNull() ?: return v
+        val day = v.substring(8, 10).toIntOrNull() ?: return v
+        return "${month}月${day}日 ${v.substring(11, 16)}"
+    }
 
     private fun addEmptyRow(message: String) {
         llContent.addView(text(message, 14, false).apply {
