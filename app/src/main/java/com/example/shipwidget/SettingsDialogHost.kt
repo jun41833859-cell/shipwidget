@@ -398,8 +398,9 @@ abstract class SettingsDialogHost : AppCompatActivity() {
         val density = resources.displayMetrics.density
         val pad = (20 * density).toInt()
         val modeName = if (dark) "深色" else "浅色"
-        val theme: ITheme = if (dark) WidgetTheme.Dark else WidgetTheme.Light
-        val bgColor = Color.parseColor(theme.BG_ROW_ODD)
+        // 预览行底色与默认文字色（原 WidgetTheme 的 BG_ROW_ODD / TEXT_PRIMARY）
+        val bgColor = Color.parseColor(if (dark) "#101830" else "#F5F7FC")
+        val defaultTextColor = Color.parseColor(if (dark) "#F4F7FF" else "#0F1B33")
         val saved = PrefManager.getRealtimeTextColor(this, dark, field)
 
         val preview = TextView(this).apply {
@@ -409,7 +410,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, pad / 2, 0, pad / 2)
             setBackgroundColor(bgColor)
-            setTextColor(parseHexOrNull(saved) ?: Color.parseColor(theme.TEXT_PRIMARY))
+            setTextColor(parseHexOrNull(saved) ?: defaultTextColor)
         }
 
         val et = EditText(this).apply {

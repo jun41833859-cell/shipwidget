@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- 刷新结果：header 状态背景（深色模式） -->
-    <color name="w_header_ok">#1B5E20</color>
-    <color name="w_header_fail">#7F1D1D</color>
-</resources>
