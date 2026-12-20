@@ -46,6 +46,9 @@ import kotlin.coroutines.resumeWithException
  */
 object ShipRepository {
 
+    /** 现场作业接口的 uuId（原在 ShipWidget 中，插件退役后移到这里）。 */
+    const val API_UUID = "911ccce93cd2462f8c7e2e721ec8fa2e"
+
     private const val TAG = "ShipRepo"
     private const val URL =
         "https://khpt1.haitongauto.com/tos/api/mafiLoadUnloadManage/shipLoadingUnloadingStatistics"

@@ -293,7 +293,7 @@ class MainActivity : SettingsDialogHost() {
     }
 
     private suspend fun refreshLive() {
-        val response = ShipRepository.fetchData(ShipWidget.UUID)
+        val response = ShipRepository.fetchData(ShipRepository.API_UUID)
         if (response != null) {
             PrefManager.saveApiData(this, response)
             val time = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date())

@@ -131,13 +131,11 @@ abstract class SettingsDialogHost : AppCompatActivity() {
                 }
                 SalaryCredentials.save(this, o, u, s)
                 PrefManager.saveSalaryLastError(this, "")
-                ShipWidget.forceUpdate(this)
                 Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
             }
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 SalaryCredentials.clear(this)
-                ShipWidget.forceUpdate(this)
                 Toast.makeText(this, "已清除", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
             }
@@ -162,7 +160,6 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             .setPositiveButton("确定") { _, _ ->
                 val selected = portNames.filterIndexed { i, _ -> checked[i] }.toSet()
                 PrefManager.saveEnabledPorts(this, selected)
-                ShipWidget.forceUpdate(this)
                 onPortSettingsChanged()
             }
             .setNegativeButton("取消", null)
@@ -488,13 +485,11 @@ abstract class SettingsDialogHost : AppCompatActivity() {
                     Toast.makeText(this, "该颜色在${modeName}背景上对比度偏低，可能不易看清", Toast.LENGTH_LONG).show()
                 }
                 PrefManager.saveRealtimeTextColor(this, dark, field, hex.uppercase())
-                ShipWidget.forceUpdate(this)
                 onDone()
                 dialog.dismiss()
             }
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 PrefManager.saveRealtimeTextColor(this, dark, field, null)
-                ShipWidget.forceUpdate(this)
                 onDone()
                 dialog.dismiss()
             }
