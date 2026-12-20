@@ -493,7 +493,7 @@ class MainActivity : SettingsDialogHost() {
      * 合并行里装、卸航次不同时逐行显示；匹配不到时明确提示，不编造时间。
      */
     private fun berthTimeText(group: List<ShipStatistics>): String {
-        val plans = PrefManager.getNextDayPlanResponse(this)?.plans.orEmpty()
+        val plans = PrefManager.getBerthTimes(this)
         fun normShip(s: String) = s.replace(" ", "").trim()
         fun normVoyage(s: String) = s.replace(" ", "")
             .substringBefore("(").substringBefore("（").trim().uppercase()

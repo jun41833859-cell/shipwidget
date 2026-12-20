@@ -64,7 +64,119 @@ object PrefManager {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
             .putString("next_day_plan_response", gson.toJson(response))
             .apply()
+        // 明日计划刷新成功：靠离泊只新增/覆盖进独立缓存，绝不删除。
+        upsertBerthTimes(ctx, response.plans)
     }
+
+    // ===== 靠离泊缓存：给现场作业点船展开用，与明日计划整表缓存独立 =====
+    // 明日计划刷新成功只新增/覆盖；现场作业刷新成功后，
+    // 删除“曾在现场出现过、但本次现场已没有”的记录（按船名+航次）。
+    // 从没在现场出现过的记录（还没靠泊的船）保留，直到它在现场出现过一次。
+    data class BerthTimeRecord(
+        val shipName: String = "",
+        val voyage: String = "",
+        val arrivalTime: String = "",
+        val departureTime: String = "",
+        val seenInLive: Boolean = false,
+        val updatedAt: Long = 0L
+    )
+
+    private const val KEY_BERTH_TIME_CACHE = "berth_time_cache"
+
+    fun normalizeShipName(s: String): String = s.replace(" ", "").trim()
+
+    fun normalizeVoyage(s: String): String = s.replace(" ", "")
+        .substringBefore("(").substringBefore("（").trim().uppercase()
+
+    private fun berthKey(shipName: String, voyage: String): String =
+        normalizeShipName(shipName) + "|" + normalizeVoyage(voyage)
+
+    @Synchronized
+    private fun loadBerthCache(ctx: Context): MutableMap<String, BerthTimeRecord> {
+        val json = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .getString(KEY_BERTH_TIME_CACHE, null)
+        if (json == null) {
+            // 首次升级播种：用现有明日计划缓存填充，全部记为未在现场出现，
+            // 避免升级后第一次现场刷新误删。
+            val seeded = mutableMapOf<String, BerthTimeRecord>()
+            getNextDayPlanResponse(ctx)?.plans.orEmpty().forEach { plan ->
+                seeded[berthKey(plan.shipName, plan.voyage)] = BerthTimeRecord(
+                    shipName = plan.shipName,
+                    voyage = normalizeVoyage(plan.voyage),
+                    arrivalTime = plan.arrivalTime,
+                    departureTime = plan.departureTime,
+                    seenInLive = false,
+                    updatedAt = System.currentTimeMillis()
+                )
+            }
+            saveBerthCache(ctx, seeded)
+            return seeded
+        }
+        return try {
+            gson.fromJson<Map<String, BerthTimeRecord>>(
+                json, object : TypeToken<Map<String, BerthTimeRecord>>() {}.type
+            )?.toMutableMap() ?: mutableMapOf()
+        } catch (e: Exception) { mutableMapOf() }
+    }
+
+    private fun saveBerthCache(ctx: Context, cache: Map<String, BerthTimeRecord>) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+            .putString(KEY_BERTH_TIME_CACHE, gson.toJson(cache))
+            .apply()
+    }
+
+    /** 明日计划刷新成功后合并靠离泊：只新增/覆盖，保留已有的 seenInLive 标记。 */
+    @Synchronized
+    private fun upsertBerthTimes(ctx: Context, plans: List<NextDayPlan>) {
+        if (plans.isEmpty()) return
+        val cache = loadBerthCache(ctx)
+        val now = System.currentTimeMillis()
+        plans.forEach { plan ->
+            val key = berthKey(plan.shipName, plan.voyage)
+            cache[key] = BerthTimeRecord(
+                shipName = plan.shipName,
+                voyage = normalizeVoyage(plan.voyage),
+                arrivalTime = plan.arrivalTime,
+                departureTime = plan.departureTime,
+                seenInLive = cache[key]?.seenInLive ?: false,
+                updatedAt = now
+            )
+        }
+        saveBerthCache(ctx, cache)
+    }
+
+    /**
+     * 现场作业刷新成功后清理靠离泊缓存：
+     * 本次现场出现的船标记 seenInLive；曾出现过但本次已没有的删除；
+     * 从没出现过的保留。现场返回为空时不清理，防止异常空表误删全部。
+     */
+    @Synchronized
+    private fun pruneBerthTimes(ctx: Context, response: ShipApiResponse) {
+        val liveKeys = response.data.orEmpty()
+            .flatMap { it.statisticsList.orEmpty() }
+            .mapNotNull { ship ->
+                val desc = ship.spmVvyDesc ?: return@mapNotNull null
+                berthKey(desc.substringBefore("/"), desc.substringAfter("/", ""))
+            }
+            .toSet()
+        if (liveKeys.isEmpty()) return
+        val cache = loadBerthCache(ctx)
+        val iterator = cache.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            when {
+                entry.key in liveKeys ->
+                    entry.setValue(entry.value.copy(seenInLive = true))
+                entry.value.seenInLive -> iterator.remove()
+                else -> Unit // 还没在现场出现过，保留
+            }
+        }
+        saveBerthCache(ctx, cache)
+    }
+
+    /** 现场作业点船展开时读取的靠离泊记录。 */
+    fun getBerthTimes(ctx: Context): List<BerthTimeRecord> =
+        loadBerthCache(ctx).values.toList()
 
     /** 是否已有可用的"下昼夜计划"缓存（widget 明日计划模式据此决定是否显示空态）。 */
     fun hasNextDayPlan(ctx: Context): Boolean =
@@ -153,6 +265,8 @@ object PrefManager {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
             .putString("api_data", gson.toJson(response))
             .apply()
+        // 现场作业刷新成功：标记出现过的船，并清理已离开现场的靠离泊记录。
+        pruneBerthTimes(ctx, response)
     }
 
     fun getApiData(ctx: Context): ShipApiResponse? {
