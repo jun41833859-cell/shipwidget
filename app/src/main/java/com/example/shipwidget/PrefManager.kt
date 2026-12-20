@@ -3,6 +3,8 @@ package com.example.shipwidget
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 object PrefManager {
     private const val PREF = "ship_widget"
@@ -133,6 +135,34 @@ object PrefManager {
             .apply()
     }
 
+    /** 离泊已过去超过 3 天的记录强制清理，防止从没进过现场的船无限累积。 */
+    private const val BERTH_EXPIRE_MS = 3L * 24 * 60 * 60 * 1000
+
+    private fun parsePlanTime(value: String): Long? {
+        val v = value.trim()
+        if (v.length < 16) return null
+        return try {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).apply { isLenient = false }
+                .parse(v.substring(0, 16))?.time
+        } catch (e: Exception) { null }
+    }
+
+    /**
+     * 删除过期记录：以离泊时间为准，离泊为空/无法解析时用靠泊，
+     * 都没有时用记录更新时间；超过 3 天即删，不管是否在现场出现过。
+     */
+    private fun purgeExpiredBerthTimes(cache: MutableMap<String, BerthTimeRecord>) {
+        val threshold = System.currentTimeMillis() - BERTH_EXPIRE_MS
+        val iterator = cache.entries.iterator()
+        while (iterator.hasNext()) {
+            val record = iterator.next().value
+            val base = parsePlanTime(record.departureTime)
+                ?: parsePlanTime(record.arrivalTime)
+                ?: record.updatedAt
+            if (base in 1 until threshold) iterator.remove()
+        }
+    }
+
     /** 明日计划刷新成功后合并靠离泊：只新增/覆盖，保留已有的 seenInLive 标记。 */
     @Synchronized
     private fun upsertBerthTimes(ctx: Context, plans: List<NextDayPlan>) {
@@ -150,6 +180,7 @@ object PrefManager {
                 updatedAt = now
             )
         }
+        purgeExpiredBerthTimes(cache)
         saveBerthCache(ctx, cache)
     }
 
@@ -176,9 +207,10 @@ object PrefManager {
                 entry.key in liveKeys ->
                     entry.setValue(entry.value.copy(seenInLive = true))
                 entry.value.seenInLive -> iterator.remove()
-                else -> Unit // 还没在现场出现过，保留
+                else -> Unit // 还没在现场出现过，保留（过期另由日期规则清理）
             }
         }
+        purgeExpiredBerthTimes(cache)
         saveBerthCache(ctx, cache)
     }
 
