@@ -625,8 +625,9 @@ class MainActivity : SettingsDialogHost() {
         val box = card()
         box.addView(text("${plan.berth}  ${plan.berthNo}    ${plan.shipName}", 14, true))
         box.addView(text(plan.voyage.ifBlank { "--" } + if (plan.opType.isNotBlank()) "  ${plan.opType}" else "", 12, false))
-        box.addView(text("靠 ${dateTime(plan.arrivalTime)}   离 ${dateTime(plan.departureTime)}", 12, false))
-        box.addView(text("开 ${dateTime(plan.startTime)}   完 ${dateTime(plan.endTime)}   ${plan.cargo}", 12, false))
+        box.addView(text("靠泊 ${dateTime(plan.arrivalTime)}   离泊 ${dateTime(plan.departureTime)}", 12, false))
+        box.addView(text("开工 ${dateTime(plan.startTime)}   完工 ${dateTime(plan.endTime)}", 12, false))
+        if (plan.cargo.isNotBlank()) box.addView(text(plan.cargo, 12, false))
         return box
     }
 
@@ -777,7 +778,7 @@ class MainActivity : SettingsDialogHost() {
             })
             cell.addView(text(
                 if (total == null) "" else SalaryFormat.money(total, hidden),
-                9, false
+                10, true
             ).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, 0, 0, 0)
