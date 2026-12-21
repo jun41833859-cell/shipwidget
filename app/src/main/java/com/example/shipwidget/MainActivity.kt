@@ -441,9 +441,10 @@ class MainActivity : SettingsDialogHost() {
         }
         applyHeaderFont(header)
         // 列宽随字号等比缩放，避免大字号下表头和数字被挤压。
-        listOf(R.id.tv_header_op, R.id.tv_header_remaining).forEach { id ->
-            header.findViewById<View>(id).layoutParams = header.findViewById<View>(id).layoutParams.apply {
-                width = (52f * liveFont / PrefManager.DEFAULT_FONT_SIZE).toInt().dp()
+        listOf(R.id.tv_header_ship to 92, R.id.tv_header_op to 52).forEach { (id, baseDp) ->
+            val v = header.findViewById<View>(id)
+            v.layoutParams = v.layoutParams.apply {
+                width = (baseDp.toFloat() * liveFont / PrefManager.DEFAULT_FONT_SIZE).toInt().dp()
             }
         }
         llContent.addView(header)
@@ -468,6 +469,9 @@ class MainActivity : SettingsDialogHost() {
                     row.findViewById<TextView>(R.id.tv_ship_name).apply {
                         text = shipName
                         textSize = liveFont.toFloat()
+                        layoutParams = layoutParams.apply {
+                            width = (92f * liveFont / PrefManager.DEFAULT_FONT_SIZE).toInt().dp()
+                        }
                     }
                     val opsBox = row.findViewById<LinearLayout>(R.id.ll_ship_ops)
                     group.forEach { ship ->
@@ -483,7 +487,7 @@ class MainActivity : SettingsDialogHost() {
                             setTextColor(runCatching { Color.parseColor(ship.colorValue ?: "#0F1B33") }.getOrDefault(Color.parseColor("#0F1B33")))
                         }
                         opRow.findViewById<TextView>(R.id.tv_plan).apply {
-                            text = "/ ${strip(ship.planLoadAndUnloadNum)}"
+                            text = strip(ship.planLoadAndUnloadNum)
                             textSize = (liveFont - 2).toFloat()
                         }
                         opRow.findViewById<TextView>(R.id.tv_remaining).apply {
@@ -491,7 +495,7 @@ class MainActivity : SettingsDialogHost() {
                             textSize = (liveFont - 1).toFloat()
                         }
                         // 装/卸、实际、剩余列宽随字号等比缩放，斜杠位置保持对齐。
-                        listOf(R.id.tv_op_type to 52, R.id.tv_actual to 44, R.id.tv_remaining to 52).forEach { (id, baseDp) ->
+                        listOf(R.id.tv_op_type to 52).forEach { (id, baseDp) ->
                             val v = opRow.findViewById<View>(id)
                             v.layoutParams = v.layoutParams.apply {
                                 width = (baseDp.toFloat() * liveFont / PrefManager.DEFAULT_FONT_SIZE).toInt().dp()
