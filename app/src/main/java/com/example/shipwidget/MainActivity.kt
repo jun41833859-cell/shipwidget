@@ -47,6 +47,9 @@ class MainActivity : SettingsDialogHost() {
     private var isUpdatingAreaSpinner = false
     private var isRefreshing = false
     private var currentMode = MODE_LIVE
+    private var lastRenderSignature: String? = null
+    private var salaryMonth: YearMonth? = null
+    private var selectedSalaryDate: String? = null
 
     // 现场作业点击船舶展开的靠离泊行（同一时间只展开一艘，5 秒后自动收起）
     private var expandedBerthRow: View? = null
@@ -143,9 +146,19 @@ class MainActivity : SettingsDialogHost() {
             applySystemBarStyle()
             updateBottomSelection()
         }
-        if (::llContent.isInitialized && settingsOverlay.visibility != View.VISIBLE) {
+        // 只在数据或相关设置变化时重渲染，避免每次回到前台都全量重建列表。
+        if (::llContent.isInitialized && settingsOverlay.visibility != View.VISIBLE &&
+            renderSignature() != lastRenderSignature
+        ) {
             renderCurrentMode()
         }
+    }
+
+    override fun onDestroy() {
+        berthHandler.removeCallbacks(collapseBerthRunnable)
+        navColorAnimations.values.forEach { it.cancel() }
+        navColorAnimations.clear()
+        super.onDestroy()
     }
 
     override fun onPortSettingsChanged() {
@@ -257,7 +270,24 @@ class MainActivity : SettingsDialogHost() {
         }
     }
 
+    /** 当前页渲染所依赖的数据/设置指纹（只读轻量偏好，不解析整表 JSON）。 */
+    private fun renderSignature(): String = listOf(
+        currentMode.toString(),
+        PrefManager.getLastUpdate(this),
+        PrefManager.getDayPlanLastOk(this),
+        PrefManager.getSalaryLastSyncMs(this).toString(),
+        fontSizeFor(MODE_LIVE).toString(),
+        fontSizeFor(MODE_TOMORROW).toString(),
+        fontSizeFor(MODE_SALARY).toString(),
+        PrefManager.getEnabledPorts(this)?.sorted()?.joinToString(",") ?: "all",
+        currentFilter,
+        PrefManager.getNextDayArea(this, APP_INSTANCE_ID),
+        PrefManager.isSalaryHidden(this, APP_INSTANCE_ID).toString(),
+        PrefManager.getSalaryQuery(this, APP_INSTANCE_ID).label()
+    ).joinToString("|")
+
     private fun renderCurrentMode() {
+        lastRenderSignature = renderSignature()
         when (currentMode) {
             MODE_TOMORROW -> renderTomorrow()
             MODE_SALARY -> renderSalary()
@@ -608,313 +638,184 @@ class MainActivity : SettingsDialogHost() {
         tvLastUpdate.text = "同步 ${PrefManager.getSalaryLastSync(this).ifBlank { "--" }}"
         llContent.removeAllViews()
 
-        val query = PrefManager.getSalaryQuery(this, APP_INSTANCE_ID)
+        // 日历按月显示；存储的查询条件同步为当前显示月份，工资同步即同步该月。
+        val stored = PrefManager.getSalaryQuery(this, APP_INSTANCE_ID)
+        val month = salaryMonth ?: runCatching {
+            if (stored.type == SalaryQueryType.MONTH) YearMonth.parse(stored.value) else YearMonth.now()
+        }.getOrDefault(YearMonth.now()).also { salaryMonth = it }
+        if (stored.type != SalaryQueryType.MONTH || stored.value != month.toString()) {
+            PrefManager.saveSalaryQuery(this, APP_INSTANCE_ID, SalaryQuery(SalaryQueryType.MONTH, month.toString()))
+        }
+        val hidden = PrefManager.isSalaryHidden(this, APP_INSTANCE_ID)
+        val salaryFont = fontSizeFor(MODE_SALARY)
 
-        // 工资页面顶部操作栏
+        // 顶部操作栏：翻月 + 同步 + 隐藏金额
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(12, 8, 12, 8)
         }
-
-        val queryBtn = Button(this).apply {
-            text = query.label()
-            textSize = 13f
+        fun navButton(label: String, delta: Long): Button = Button(this).apply {
+            text = label
+            textSize = 16f
+            isEnabled = delta < 0 || month.isBefore(YearMonth.now())
             setOnClickListener {
-                showSalaryQueryDialog()
+                val target = month.plusMonths(delta)
+                if (!target.isAfter(YearMonth.now())) {
+                    salaryMonth = target
+                    selectedSalaryDate = null
+                    renderSalary()
+                }
             }
         }
-
-        controls.addView(
-            queryBtn,
-            LinearLayout.LayoutParams(0, 44.dp(), 1f)
-        )
-
-        val syncBtn = Button(this).apply {
-            text = "同步"
-            textSize = 13f
+        controls.addView(navButton("‹", -1), LinearLayout.LayoutParams(48.dp(), 44.dp()))
+        controls.addView(text("${month.year}年${month.monthValue}月", 17, true).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { salaryMonth = YearMonth.now(); selectedSalaryDate = null; renderSalary() }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        controls.addView(navButton("›", 1), LinearLayout.LayoutParams(48.dp(), 44.dp()))
+        controls.addView(Button(this).apply {
+            text = "同步"; textSize = 13f
+            setOnClickListener { refreshCurrentMode() }
+        }, LinearLayout.LayoutParams(72.dp(), 44.dp()).apply { marginStart = 8.dp() })
+        controls.addView(Button(this).apply {
+            text = if (hidden) "显示金额" else "隐藏金额"; textSize = 12f
             setOnClickListener {
-                refreshCurrentMode()
-            }
-        }
-
-        controls.addView(
-            syncBtn,
-            LinearLayout.LayoutParams(82.dp(), 44.dp()).apply {
-                marginStart = 8.dp()
-            }
-        )
-
-        val hideBtn = Button(this).apply {
-            text = if (
-                PrefManager.isSalaryHidden(
-                    this@MainActivity,
-                    APP_INSTANCE_ID
-                )
-            ) {
-                "显示金额"
-            } else {
-                "隐藏金额"
-            }
-
-            textSize = 12f
-
-            setOnClickListener {
-                val hidden = !PrefManager.isSalaryHidden(
-                    this@MainActivity,
-                    APP_INSTANCE_ID
-                )
-
-                PrefManager.setSalaryHidden(
-                    this@MainActivity,
-                    APP_INSTANCE_ID,
-                    hidden
-                )
-
+                PrefManager.setSalaryHidden(this@MainActivity, APP_INSTANCE_ID, !hidden)
                 renderSalary()
             }
-        }
-
-        controls.addView(
-            hideBtn,
-            LinearLayout.LayoutParams(82.dp(), 44.dp()).apply {
-                marginStart = 8.dp()
-            }
-        )
-
+        }, LinearLayout.LayoutParams(82.dp(), 44.dp()).apply { marginStart = 8.dp() })
         llContent.addView(controls)
 
-        /*
-         * Room 查询不能在主线程执行。
-         *
-         * SalaryDao 的 itemsBetween() / dayTotalsBetween()
-         * 是同步 DAO 方法，因此这里切换到 Dispatchers.IO。
-         *
-         * 查询完成后再切回主线程更新界面。
-         */
+        val start = month.atDay(1).toString()
+        val end = month.atEndOfMonth().toString()
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-
             val dao = SalaryRepository.dao(this@MainActivity)
-            val (start, end) = query.range()
-
             val days = dao.dayTotalsBetween(start, end)
-
-            val itemsByDay = dao
-                .itemsBetween(start, end)
-                .groupBy { it.workDate }
-
+            val itemsByDay = dao.itemsBetween(start, end).groupBy { it.workDate }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (currentMode != MODE_SALARY || isFinishing || salaryMonth != month) return@withContext
+                val totalByDate = days.associate { it.workDate to it.totalCents }
+                val monthTotal = days.sumOf { it.totalCents }
 
-                // 防止用户在数据库查询期间已经切换到其他页面
-                if (currentMode != MODE_SALARY) {
-                    return@withContext
+                // 本月合计
+                llContent.addView(text(
+                    "本月合计 ${SalaryFormat.money(monthTotal, hidden)}    ${days.size} 天",
+                    14, true
+                ).apply { setPadding(16.dp(), 4.dp(), 16.dp(), 8.dp()) })
+
+                // 星期表头
+                val header = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { i, w ->
+                    header.addView(text(w, 13, false).apply {
+                        gravity = Gravity.CENTER
+                        if (i >= 5) setTextColor(Color.parseColor(if (isDarkUi()) "#83A6FF" else "#4778EF"))
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 }
+                llContent.addView(header)
 
-                // 防止查询期间页面已经重新创建
-                if (isFinishing) {
-                    return@withContext
-                }
-
-                if (days.isEmpty()) {
-                    val err = PrefManager.getSalaryLastError(
-                        this@MainActivity
-                    )
-
-                    addEmptyRow(
-                        if (err.isBlank()) {
-                            "暂无工资数据，点击同步"
-                        } else {
-                            err
+                // 日期格子：日期 + 当天总金额
+                val today = LocalDate.now()
+                val firstDow = month.atDay(1).dayOfWeek.value // 1=周一
+                val cellCount = firstDow - 1 + month.lengthOfMonth()
+                val rows = (cellCount + 6) / 7
+                val cellHeight = ((52f * salaryFont / PrefManager.DEFAULT_FONT_SIZE) + 0.5f).toInt().dp()
+                for (r in 0 until rows) {
+                    val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                    for (c in 0 until 7) {
+                        val dayNum = r * 7 + c - (firstDow - 1) + 1
+                        if (dayNum !in 1..month.lengthOfMonth()) {
+                            row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, cellHeight, 1f))
+                            continue
                         }
-                    )
-
-                    return@withContext
-                }
-
-                val hidden = PrefManager.isSalaryHidden(
-                    this@MainActivity,
-                    APP_INSTANCE_ID
-                )
-
-                days
-                    .groupBy { it.workDate.substring(0, 7) }
-                    .forEach { (month, monthDays) ->
-
-                        val monthBox = card()
-
-                        monthBox.addView(
-                            text(
-                                "${SalaryFormat.monthLabel(month)}    ${monthDays.size} 天",
-                                14,
-                                true
-                            )
-                        )
-
-                        monthBox.addView(
-                            text(
-                                SalaryFormat.money(
-                                    monthDays.sumOf { it.totalCents },
-                                    hidden
-                                ),
-                                16,
-                                true
-                            )
-                        )
-
-                        llContent.addView(monthBox)
-
-                        monthDays.forEach { day ->
-
-                            val bills = itemsByDay[
-                                day.workDate
-                            ].orEmpty()
-
-                            val expanded =
-                                day.workDate in
-                                        PrefManager.getSalaryExpandedDays(
-                                            this@MainActivity,
-                                            APP_INSTANCE_ID
-                                        )
-
-                            val dayBox = card()
-
-                            dayBox.setOnClickListener {
-
-                                PrefManager.toggleSalaryExpandedDay(
-                                    this@MainActivity,
-                                    APP_INSTANCE_ID,
-                                    day.workDate
-                                )
-
-                                renderSalary()
-                            }
-
-                            dayBox.addView(
-                                text(
-                                    "${if (expanded) "▾" else "▸"}  " +
-                                            SalaryFormat.dayLabel(day.workDate),
-                                    14,
-                                    true
-                                )
-                            )
-
-                            dayBox.addView(
-                                text(
-                                    buildString {
-                                        append(
-                                            bills
-                                                .groupBy { it.typeName }
-                                                .entries
-                                                .joinToString("  ") {
-                                                    "${it.key} ×${it.value.size}"
-                                                }
-                                        )
-
-                                        append("    ")
-
-                                        append(
-                                            SalaryFormat.money(
-                                                day.totalCents,
-                                                hidden
-                                            )
-                                        )
-                                    },
-                                    12,
-                                    false
-                                )
-                            )
-
-                            if (expanded) {
-
-                                bills.forEach { item ->
-
-                                    val bill =
-                                        LinearLayout(this@MainActivity).apply {
-                                            orientation =
-                                                LinearLayout.HORIZONTAL
-
-                                            setPadding(
-                                                28,
-                                                8,
-                                                8,
-                                                8
-                                            )
-
-                                            addView(
-                                                text(
-                                                    item.billName.ifBlank {
-                                                        "--"
-                                                    },
-                                                    12,
-                                                    false
-                                                ),
-                                                LinearLayout.LayoutParams(
-                                                    0,
-                                                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                                                    1f
-                                                )
-                                            )
-
-                                            addView(
-                                                text(
-                                                    SalaryFormat.money(
-                                                        item.cents,
-                                                        hidden
-                                                    ),
-                                                    12,
-                                                    true
-                                                )
-                                            )
-                                        }
-
-                                    dayBox.addView(bill)
+                        val date = month.atDay(dayNum)
+                        val dateStr = date.toString()
+                        val total = totalByDate[dateStr]
+                        val cell = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            background = GradientDrawable().apply {
+                                cornerRadius = 10.dp().toFloat()
+                                when {
+                                    date == today -> setColor(Color.parseColor(if (isDarkUi()) "#2B4A8F" else "#4778EF"))
+                                    dateStr == selectedSalaryDate -> {
+                                        setColor(getColor(R.color.w_menu_bg))
+                                        setStroke(2.dp(), Color.parseColor(if (isDarkUi()) "#83A6FF" else "#4778EF"))
+                                    }
                                 }
                             }
+                            setOnClickListener {
+                                selectedSalaryDate = if (selectedSalaryDate == dateStr) null else dateStr
+                                renderSalary()
+                            }
+                        }
+                        cell.addView(text(dayNum.toString(), 16, date == today).apply {
+                            gravity = Gravity.CENTER
+                            setPadding(0, 0, 0, 0)
+                            when {
+                                date == today -> setTextColor(Color.WHITE)
+                                c >= 5 -> setTextColor(Color.parseColor(if (isDarkUi()) "#83A6FF" else "#4778EF"))
+                            }
+                        })
+                        cell.addView(text(
+                            if (total == null) "" else SalaryFormat.money(total, hidden),
+                            9, false
+                        ).apply {
+                            gravity = Gravity.CENTER
+                            setPadding(0, 0, 0, 0)
+                            maxLines = 1
+                            if (date == today) setTextColor(Color.WHITE)
+                            else setTextColor(getColor(R.color.w_text_secondary))
+                        })
+                        row.addView(cell, LinearLayout.LayoutParams(0, cellHeight, 1f).apply {
+                            setMargins(2.dp(), 2.dp(), 2.dp(), 2.dp())
+                        })
+                    }
+                    llContent.addView(row)
+                }
 
-                            llContent.addView(dayBox)
+                // 选中日期详情（日历下方）
+                val sel = selectedSalaryDate
+                if (sel == null || !sel.startsWith(month.toString())) {
+                    llContent.addView(text("点击日期查看当天详情", 12, false).apply {
+                        gravity = Gravity.CENTER
+                        setTextColor(getColor(R.color.w_text_secondary))
+                        setPadding(16.dp(), 16.dp(), 16.dp(), 16.dp())
+                    })
+                } else {
+                    val bills = itemsByDay[sel].orEmpty()
+                    val box = card()
+                    box.addView(text(
+                        "${SalaryFormat.dayLabel(sel)}    ${SalaryFormat.money(totalByDate[sel] ?: 0L, hidden)}",
+                        15, true
+                    ))
+                    if (bills.isEmpty()) {
+                        box.addView(text("当天暂无工资数据", 12, false))
+                    } else {
+                        bills.groupBy { it.typeName }.forEach { (type, list) ->
+                            box.addView(text("$type ×${list.size}", 12, false).apply {
+                                setTextColor(getColor(R.color.w_text_secondary))
+                            })
+                            list.forEach { item ->
+                                val bill = LinearLayout(this@MainActivity).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    setPadding(16.dp(), 4.dp(), 8.dp(), 4.dp())
+                                    addView(text(item.billName.ifBlank { "--" }, 12, false),
+                                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                                    addView(text(SalaryFormat.money(item.cents, hidden), 12, true))
+                                }
+                                box.addView(bill)
+                            }
                         }
                     }
+                    llContent.addView(box)
+                }
+                if (days.isEmpty()) {
+                    val err = PrefManager.getSalaryLastError(this@MainActivity)
+                    if (err.isNotBlank()) addEmptyRow(err)
+                }
             }
         }
-    }
-
-    private fun showSalaryQueryDialog() {
-        val current = PrefManager.getSalaryQuery(this, APP_INSTANCE_ID)
-        AlertDialogBuilder(this).setTitle("工资查询")
-            .setItems(arrayOf("按日期查询", "按月份查询", "全部月份")) { _, which ->
-                when (which) {
-                    0 -> showSalaryDatePicker(current)
-                    1 -> showSalaryMonthPicker(current)
-                    2 -> { PrefManager.saveSalaryQuery(this, APP_INSTANCE_ID, SalaryQuery(SalaryQueryType.ALL, "")); PrefManager.clearSalaryExpandedDays(this, APP_INSTANCE_ID); renderSalary() }
-                }
-            }.show()
-    }
-
-    private fun showSalaryDatePicker(current: SalaryQuery) {
-        val init = runCatching { if (current.type == SalaryQueryType.DAY) LocalDate.parse(current.value) else LocalDate.now() }.getOrDefault(LocalDate.now())
-        android.app.DatePickerDialog(this, { _, y, m, d ->
-            PrefManager.saveSalaryQuery(this, APP_INSTANCE_ID, SalaryQuery(SalaryQueryType.DAY, LocalDate.of(y, m + 1, d).toString()))
-            PrefManager.clearSalaryExpandedDays(this, APP_INSTANCE_ID)
-            renderSalary()
-            refreshCurrentMode()
-        }, init.year, init.monthValue - 1, init.dayOfMonth).apply {
-            datePicker.maxDate = System.currentTimeMillis()
-        }.show()
-    }
-
-    private fun showSalaryMonthPicker(current: SalaryQuery) {
-        val now = YearMonth.now()
-        val init = runCatching { if (current.type == SalaryQueryType.MONTH) YearMonth.parse(current.value) else now }.getOrDefault(now)
-        val year = NumberPicker(this).apply { minValue = now.year - 10; maxValue = now.year; value = init.year.coerceIn(minValue, maxValue) }
-        val month = NumberPicker(this).apply { minValue = 1; maxValue = if (year.value == now.year) now.monthValue else 12; value = init.monthValue.coerceIn(minValue, maxValue) }
-        year.setOnValueChangedListener { _, _, y -> month.maxValue = if (y == now.year) now.monthValue else 12 }
-        val box = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(40, 20, 40, 10); addView(year); addView(text("年", 16, false)); addView(month); addView(text("月", 16, false)) }
-        android.app.AlertDialog.Builder(this).setTitle("选择月份").setView(box)
-            .setPositiveButton("确定") { _, _ ->
-                PrefManager.saveSalaryQuery(this, APP_INSTANCE_ID, SalaryQuery(SalaryQueryType.MONTH, YearMonth.of(year.value, month.value).toString()))
-                PrefManager.clearSalaryExpandedDays(this, APP_INSTANCE_ID)
-                renderSalary(); refreshCurrentMode()
-            }.setNegativeButton("取消", null).show()
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
