@@ -440,6 +440,12 @@ class MainActivity : SettingsDialogHost() {
             if (view is ViewGroup) for (i in 0 until view.childCount) applyHeaderFont(view.getChildAt(i))
         }
         applyHeaderFont(header)
+        // 列宽随字号等比缩放，避免大字号下表头和数字被挤压。
+        listOf(R.id.tv_header_op, R.id.tv_header_remaining).forEach { id ->
+            header.findViewById<View>(id).layoutParams = header.findViewById<View>(id).layoutParams.apply {
+                width = (52f * liveFont / PrefManager.DEFAULT_FONT_SIZE).toInt().dp()
+            }
+        }
         llContent.addView(header)
         visiblePorts.forEach { port ->
             val byBerth = (port.statisticsList ?: emptyList()).groupBy { it.vbtDesc ?: "未知泊位" }
@@ -484,11 +490,25 @@ class MainActivity : SettingsDialogHost() {
                             text = (num(ship.planLoadAndUnloadNum) - num(ship.actualLoadAndUnloadNum)).coerceAtLeast(0).toString()
                             textSize = (liveFont - 1).toFloat()
                         }
+                        // 装/卸、实际、剩余列宽随字号等比缩放，斜杠位置保持对齐。
+                        listOf(R.id.tv_op_type to 52, R.id.tv_actual to 44, R.id.tv_remaining to 52).forEach { (id, baseDp) ->
+                            val v = opRow.findViewById<View>(id)
+                            v.layoutParams = v.layoutParams.apply {
+                                width = (baseDp.toFloat() * liveFont / PrefManager.DEFAULT_FONT_SIZE).toInt().dp()
+                            }
+                        }
                         opsBox.addView(opRow)
                     }
                     row.isClickable = true
                     row.setOnClickListener { toggleBerthTime(row, group, liveFont) }
                     llContent.addView(row)
+                    // 行间分隔线，避免多艘船时看串行。
+                    llContent.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, 1.dp()
+                        ).apply { marginStart = 12.dp() }
+                        setBackgroundColor(getColor(R.color.w_divider))
+                    })
                 }
             }
         }
