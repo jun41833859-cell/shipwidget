@@ -209,7 +209,7 @@ class MainActivity : SettingsDialogHost() {
             MODE_SALARY -> "💰 工资"
             else -> "🚢 现场作业"
         }
-        pullToRefresh.holdRefreshSeparation = mode == MODE_LIVE
+        pullToRefresh.holdRefreshSeparation = mode == MODE_LIVE || mode == MODE_TOMORROW
         updateBottomSelection(animate = !initial)
         renderCurrentMode()
     }
@@ -303,7 +303,7 @@ class MainActivity : SettingsDialogHost() {
         fontSizeFor(MODE_SALARY).toString(),
         PrefManager.getEnabledPorts(this)?.sorted()?.joinToString(",") ?: "all",
         currentFilter,
-        PrefManager.getNextDayArea(this, APP_INSTANCE_ID),
+        PrefManager.getEnabledTomorrowAreas(this)?.sorted()?.joinToString(",") ?: "all",
         PrefManager.isSalaryHidden(this, APP_INSTANCE_ID).toString(),
         PrefManager.getSalaryQuery(this, APP_INSTANCE_ID).label()
     ).joinToString("|")
@@ -322,9 +322,8 @@ class MainActivity : SettingsDialogHost() {
         isRefreshing = true
         statusHandler.removeCallbacks(clearStatusRunnable)
         tvStatus.text = when (currentMode) {
-            MODE_TOMORROW -> "正在刷新明日计划…"
             MODE_SALARY -> "正在同步工资…"
-            else -> "" // 现场作业刷新中由下拉分离区域显示「正在刷新数据」
+            else -> "" // 现场作业/明日计划刷新中由下拉分离区域显示「正在刷新数据」
         }
         lifecycleScope.launch {
             try {
@@ -342,8 +341,8 @@ class MainActivity : SettingsDialogHost() {
                 salaryCacheDirty = true
                 renderCurrentMode()
                 if (fromPull) pullToRefresh.finishRefresh()
-                // 现场作业刷新结果在顶部状态行显示 5 秒后自动消失（成功/失败都一样）。
-                if (currentMode == MODE_LIVE && tvStatus.text.isNotBlank()) {
+                // 现场作业/明日计划刷新结果在顶部状态行显示 5 秒后自动消失（成功/失败都一样）。
+                if (currentMode != MODE_SALARY && tvStatus.text.isNotBlank()) {
                     statusHandler.removeCallbacks(clearStatusRunnable)
                     statusHandler.postDelayed(clearStatusRunnable, 5_000L)
                 }
@@ -643,14 +642,10 @@ class MainActivity : SettingsDialogHost() {
     }
 
     private fun renderTomorrow() {
-        appHeader.visibility = View.VISIBLE
+        // 明日计划与现场作业相同：不显示标题行和控制行，表格直接贴顶。
+        appHeader.visibility = View.GONE
         allControls.visibility = View.GONE
-        tomorrowControls.visibility = View.VISIBLE
-        val area = NextDayPlanArea.fromKey(PrefManager.getNextDayArea(this, APP_INSTANCE_ID))
-        isUpdatingAreaSpinner = true
-        findViewById<Spinner>(R.id.spinner_tomorrow_area).setSelection(NextDayPlanArea.values().indexOf(area).coerceAtLeast(0), false)
-        isUpdatingAreaSpinner = false
-        tvLastUpdate.text = "更新 ${PrefManager.getDayPlanLastOk(this)}"
+        tomorrowControls.visibility = View.GONE
         llContent.removeAllViews()
         val response = PrefManager.getNextDayPlanResponse(this)
         if (response == null || response.plans.isEmpty()) {
@@ -665,10 +660,12 @@ class MainActivity : SettingsDialogHost() {
             box.addView(text("卸 ${summary.unload}    装 ${summary.load}    总计 ${summary.total}", 13, false))
             llContent.addView(box)
         }
-        val selected = NextDayPlanArea.fromKey(PrefManager.getNextDayArea(this, APP_INSTANCE_ID))
-        val visible = if (selected == NextDayPlanArea.ALL) response.plans else response.plans.filter { NextDayPlanAreaResolver.resolve(it.berth) == selected }
+        // 区域显示由设置「码头显示设置-明日计划」多选决定，默认全选。
+        val enabledAreas = PrefManager.getEnabledTomorrowAreas(this)
+        val visible = if (enabledAreas == null) response.plans
+            else response.plans.filter { NextDayPlanAreaResolver.resolve(it.berth).key in enabledAreas }
         if (visible.isEmpty()) {
-            addEmptyRow("该区域暂无计划")
+            addEmptyRow("所选区域暂无计划")
             return
         }
         var lastArea: NextDayPlanArea? = null

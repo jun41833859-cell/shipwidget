@@ -146,28 +146,87 @@ abstract class SettingsDialogHost : AppCompatActivity() {
         dialog.showTracked()
     }
 
+    /**
+     * 码头显示设置：两个页面分别设置。
+     * 现场作业页勾选码头名；明日计划页勾选区域（太仓/临港/外六，默认全选）。
+     * 点「确定」时两页一起保存。
+     */
     private fun showPortSettingsDialog() {
-        val response = PrefManager.getApiData(this) ?: run {
-            Toast.makeText(this, "请先刷新获取数据", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val portNames = response.data?.mapNotNull { it.pamDesc } ?: emptyList()
+        val density = resources.displayMetrics.density
+        val pad = (20 * density).toInt()
+
+        // 现场作业页
+        val portNames = PrefManager.getApiData(this)?.data?.mapNotNull { it.pamDesc } ?: emptyList()
         val enabledPorts = PrefManager.getEnabledPorts(this) ?: portNames.toSet()
-        val checked = portNames.map { it in enabledPorts }.toBooleanArray()
+        val liveChecks = portNames.map { name ->
+            CheckBox(this).apply { text = name; isChecked = name in enabledPorts }
+        }
+        val livePage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            if (liveChecks.isEmpty()) {
+                addView(TextView(this@SettingsDialogHost).apply {
+                    text = "暂无码头数据，请先刷新现场作业"
+                    textSize = 14f
+                })
+            } else {
+                liveChecks.forEach { addView(it) }
+            }
+        }
+
+        // 明日计划页
+        val areas = listOf(NextDayPlanArea.TAICANG, NextDayPlanArea.LINGANG, NextDayPlanArea.OTHER)
+        val enabledAreas = PrefManager.getEnabledTomorrowAreas(this) ?: areas.map { it.key }.toSet()
+        val areaChecks = areas.map { area ->
+            CheckBox(this).apply { text = area.label; isChecked = area.key in enabledAreas }
+        }
+        val tomorrowPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            areaChecks.forEach { addView(it) }
+        }
+
+        val rbLive = RadioButton(this).apply { id = View.generateViewId(); text = "现场作业" }
+        val rbTomorrow = RadioButton(this).apply { id = View.generateViewId(); text = "明日计划" }
+        val pageGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            addView(rbLive)
+            addView(rbTomorrow)
+            check(rbLive.id)
+            setOnCheckedChangeListener { _, checkedId ->
+                val live = checkedId == rbLive.id
+                livePage.visibility = if (live) View.VISIBLE else View.GONE
+                tomorrowPage.visibility = if (live) View.GONE else View.VISIBLE
+            }
+        }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(pageGroup)
+            addView(livePage)
+            addView(tomorrowPage)
+        }
 
         android.app.AlertDialog.Builder(this)
-            .setTitle("选择显示的码头")
-            .setMultiChoiceItems(portNames.toTypedArray(), checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
+            .setTitle("码头显示设置")
+            .setView(box)
             .setPositiveButton("确定") { _, _ ->
-                val selected = portNames.filterIndexed { i, _ -> checked[i] }.toSet()
-                PrefManager.saveEnabledPorts(this, selected)
+                if (liveChecks.isNotEmpty()) {
+                    PrefManager.saveEnabledPorts(
+                        this,
+                        portNames.filterIndexed { i, _ -> liveChecks[i].isChecked }.toSet()
+                    )
+                }
+                PrefManager.saveEnabledTomorrowAreas(
+                    this,
+                    areas.filterIndexed { i, _ -> areaChecks[i].isChecked }.map { it.key }.toSet()
+                )
                 onPortSettingsChanged()
             }
             .setNegativeButton("取消", null)
             .showTracked()
     }
+
     /** 近 N 天强制重查：当天晚出的新单，在 N 天内点刷新仍会重新拉取。 */
     private fun showForceRefreshDaysDialog() {
         val current = PrefManager.getSalaryForceRefreshDays(this)

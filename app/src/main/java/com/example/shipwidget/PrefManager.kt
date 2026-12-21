@@ -329,6 +329,21 @@ object PrefManager {
         } catch (e: Exception) { null }
     }
 
+    // 明日计划勾选显示的区域 key 集合（null=未设置过，默认全显示）
+    fun getEnabledTomorrowAreas(ctx: Context): Set<String>? {
+        val json = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .getString("enabled_tomorrow_areas", null) ?: return null
+        return try {
+            gson.fromJson<Set<String>>(json, object : TypeToken<Set<String>>() {}.type)
+        } catch (e: Exception) { null }
+    }
+
+    fun saveEnabledTomorrowAreas(ctx: Context, areas: Set<String>) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+            .putString("enabled_tomorrow_areas", gson.toJson(areas))
+            .apply()
+    }
+
     fun saveEnabledPorts(ctx: Context, ports: Set<String>) {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
             .putString("enabled_ports", gson.toJson(ports))
