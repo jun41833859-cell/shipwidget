@@ -321,7 +321,7 @@ class MainActivity : SettingsDialogHost() {
                 }
             } finally {
                 isRefreshing = false
-                if (currentMode == MODE_SALARY) salaryCacheDirty = true
+                salaryCacheDirty = true
                 renderCurrentMode()
                 if (fromPull) pullToRefresh.finishRefresh()
             }
@@ -504,8 +504,8 @@ class MainActivity : SettingsDialogHost() {
         val detail = TextView(this).apply {
             text = berthTimeText(group)
             textSize = (liveFont - 1).toFloat()
-            setTextColor(getColor(R.color.w_text_secondary))
-            setBackgroundColor(getColor(R.color.w_menu_bg))
+            setTextColor(getColor(R.color.w_text_primary))
+            setBackgroundColor(getColor(R.color.w_berth_expand_bg))
             setPadding(64.dp(), 6.dp(), 12.dp(), 8.dp())
             setLineSpacing(0f, 1.15f)
         }
@@ -572,17 +572,9 @@ class MainActivity : SettingsDialogHost() {
             }
             val op = if (ship.operateTypeDesc == "卸") "卸" else "装"
             if (plan == null) {
-                // 诊断：显示缓存条数和船名含首字的记录，便于定位对不上的原因。
-                val firstChar = shipName.firstOrNull()?.toString().orEmpty()
-                val similar = records
-                    .filter { firstChar.isNotEmpty() && normShip(it.shipName).contains(firstChar) }
-                    .take(5)
-                    .joinToString("、") { "${it.shipName}/${it.voyage}" }
-                    .ifBlank { "无" }
-                "$op $voyage  暂无靠离泊时间（明日计划未匹配）\n" +
-                    "诊断：靠离泊缓存${records.size}条，船名含「$firstChar」：$similar"
+                "$op  暂无靠离泊时间"
             } else {
-                "$op $voyage  靠 ${fmt(plan.arrivalTime)}   离 ${fmt(plan.departureTime)}"
+                "$op  靠 ${fmt(plan.arrivalTime)}   离 ${fmt(plan.departureTime)}"
             }
         }.distinct()
         return lines.joinToString("\n")

@@ -56,4 +56,5 @@
     <color name="w_menu_bg">#1C2745</color>
     <color name="w_live_remaining">#F0A35E</color>
     <color name="w_ripple">#33FFFFFF</color>
+    <color name="w_berth_expand_bg">#24365E</color>
 </resources>

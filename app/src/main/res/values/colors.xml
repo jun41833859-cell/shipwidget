@@ -60,4 +60,5 @@
     <color name="w_row_card_bg">#EBF0FB</color>
     <!-- 现场作业剩余数字 -->
     <color name="w_live_remaining">#E87722</color>
+    <color name="w_berth_expand_bg">#E3ECFD</color>
 </resources>
