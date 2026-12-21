@@ -35,6 +35,7 @@ class MainActivity : SettingsDialogHost() {
     private lateinit var tvLastUpdate: TextView
     private lateinit var tvStatus: TextView
     private lateinit var pullToRefresh: PullToRefreshLayout
+    private lateinit var appHeader: View
     private lateinit var allControls: View
     private lateinit var tomorrowControls: View
     private lateinit var bottomNav: View
@@ -57,6 +58,10 @@ class MainActivity : SettingsDialogHost() {
     private var salaryCacheDirty = true
 
     // 现场作业点击船舶展开的靠离泊行（同一时间只展开一艘，5 秒后自动收起）
+    // 现场作业刷新结果在顶部状态行显示 5 秒后自动消失。
+    private val statusHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val clearStatusRunnable = Runnable { tvStatus.text = "" }
+
     private var expandedBerthRow: View? = null
     private var expandedBerthView: View? = null
     private val berthHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -94,6 +99,7 @@ class MainActivity : SettingsDialogHost() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         pullToRefresh = findViewById(R.id.pull_to_refresh)
+        appHeader = findViewById(R.id.app_header)
         allControls = findViewById(R.id.all_controls)
         tomorrowControls = findViewById(R.id.tomorrow_controls)
         bottomNav = findViewById(R.id.bottom_nav)
@@ -161,6 +167,7 @@ class MainActivity : SettingsDialogHost() {
 
     override fun onDestroy() {
         berthHandler.removeCallbacks(collapseBerthRunnable)
+        statusHandler.removeCallbacks(clearStatusRunnable)
         navColorAnimations.values.forEach { it.cancel() }
         navColorAnimations.clear()
         super.onDestroy()
@@ -202,6 +209,7 @@ class MainActivity : SettingsDialogHost() {
             MODE_SALARY -> "💰 工资"
             else -> "🚢 现场作业"
         }
+        pullToRefresh.holdRefreshSeparation = mode == MODE_LIVE
         updateBottomSelection(animate = !initial)
         renderCurrentMode()
     }
@@ -312,10 +320,11 @@ class MainActivity : SettingsDialogHost() {
     private fun refreshCurrentMode(fromPull: Boolean = false) {
         if (isRefreshing) return
         isRefreshing = true
+        statusHandler.removeCallbacks(clearStatusRunnable)
         tvStatus.text = when (currentMode) {
             MODE_TOMORROW -> "正在刷新明日计划…"
             MODE_SALARY -> "正在同步工资…"
-            else -> "正在刷新现场数据…"
+            else -> "" // 现场作业刷新中由下拉分离区域显示「正在刷新数据」
         }
         lifecycleScope.launch {
             try {
@@ -333,6 +342,11 @@ class MainActivity : SettingsDialogHost() {
                 salaryCacheDirty = true
                 renderCurrentMode()
                 if (fromPull) pullToRefresh.finishRefresh()
+                // 现场作业刷新结果在顶部状态行显示 5 秒后自动消失（成功/失败都一样）。
+                if (currentMode == MODE_LIVE && tvStatus.text.isNotBlank()) {
+                    statusHandler.removeCallbacks(clearStatusRunnable)
+                    statusHandler.postDelayed(clearStatusRunnable, 5_000L)
+                }
             }
         }
     }
@@ -393,22 +407,24 @@ class MainActivity : SettingsDialogHost() {
     }
 
     private fun renderLive() {
-        allControls.visibility = View.VISIBLE
+        // 现场作业不再显示标题行和码头/刷新控制行，表格直接贴顶，空出位置为根布局背景。
+        appHeader.visibility = View.GONE
+        allControls.visibility = View.GONE
         tomorrowControls.visibility = View.GONE
         tvLastUpdate.text = "更新 ${PrefManager.getLastUpdate(this)}"
         collapseBerthTime()
         llContent.removeAllViews()
         val response = PrefManager.getApiData(this)
         if (response == null) {
-            tvStatus.text = "暂无数据，下拉或点击刷新"
+            tvStatus.text = "暂无数据，下拉刷新"
             updateFilter(emptyList())
-            addEmptyRow("暂无数据，下拉或点击刷新")
+            addEmptyRow("暂无数据，下拉刷新")
             return
         }
         val ports = response.data ?: emptyList()
         val names = listOf("全部") + ports.mapNotNull { it.pamDesc }.distinct()
         updateFilter(names)
-        if (!isRefreshing && (tvStatus.text.isNullOrBlank() || tvStatus.text == "暂无数据，下拉或点击刷新")) tvStatus.text = ""
+        if (!isRefreshing && (tvStatus.text.isNullOrBlank() || tvStatus.text == "暂无数据，下拉刷新")) tvStatus.text = ""
         renderLiveRows(response, PrefManager.getEnabledPorts(this))
     }
 
@@ -627,6 +643,7 @@ class MainActivity : SettingsDialogHost() {
     }
 
     private fun renderTomorrow() {
+        appHeader.visibility = View.VISIBLE
         allControls.visibility = View.GONE
         tomorrowControls.visibility = View.VISIBLE
         val area = NextDayPlanArea.fromKey(PrefManager.getNextDayArea(this, APP_INSTANCE_ID))
@@ -678,6 +695,7 @@ class MainActivity : SettingsDialogHost() {
     }
 
     private fun renderSalary() {
+        appHeader.visibility = View.VISIBLE
         allControls.visibility = View.GONE
         tomorrowControls.visibility = View.GONE
         tvLastUpdate.text = "同步 ${PrefManager.getSalaryLastSync(this).ifBlank { "--" }}"

@@ -46,6 +46,9 @@ class PullToRefreshLayout @JvmOverloads constructor(
 
     private var listener: (() -> Unit)? = null
 
+    /** true 时刷新中保持上方分离区域展开并显示「正在刷新数据」，finishRefresh 后收起。 */
+    var holdRefreshSeparation = false
+
     init {
         addView(indicator, LayoutParams(LayoutParams.MATCH_PARENT, dpInt(44f)).apply {
             gravity = android.view.Gravity.TOP
@@ -122,8 +125,14 @@ class PullToRefreshLayout @JvmOverloads constructor(
 
                     if (distance >= triggerDistance) {
                         refreshing = true
-                        indicator.text = "正在刷新…"
-                        animateContentTo(0f)
+                        if (holdRefreshSeparation) {
+                            indicator.text = "正在刷新数据"
+                            indicator.alpha = 1f
+                            animateContentTo(dp(44f))
+                        } else {
+                            indicator.text = "正在刷新…"
+                            animateContentTo(0f)
+                        }
                         listener?.invoke()
                     } else {
                         animateContentTo(0f)
