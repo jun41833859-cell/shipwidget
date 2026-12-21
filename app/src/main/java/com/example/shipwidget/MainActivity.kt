@@ -174,6 +174,15 @@ class MainActivity : SettingsDialogHost() {
         if (::llContent.isInitialized) renderCurrentMode()
     }
 
+    override fun onRealtimeColorChanged() {
+        if (::llContent.isInitialized && currentMode == MODE_LIVE) renderCurrentMode()
+    }
+
+    /** 「实际文字配置」自定义色；未设置或解析失败返回 null，表示用默认色。 */
+    private fun realtimeColor(field: String): Int? =
+        PrefManager.getRealtimeTextColor(this, isDarkUi(), field)
+            ?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+
     /** 当前界面的数据字号（sp）；三个界面各设一个，默认 13。 */
     private fun fontSizeFor(mode: Int = currentMode): Int = PrefManager.getFontSize(
         this,
@@ -447,6 +456,15 @@ class MainActivity : SettingsDialogHost() {
                 width = (baseDp.toFloat() * liveFont / PrefManager.DEFAULT_FONT_SIZE).toInt().dp()
             }
         }
+        // 「实际文字配置」自定义色：有设置才覆盖默认色，表头同步变色。
+        val shipColor = realtimeColor("ship")
+        val actualColor = realtimeColor("actual")
+        val planColor = realtimeColor("plan")
+        val diffColor = realtimeColor("diff")
+        shipColor?.let { header.findViewById<TextView>(R.id.tv_header_ship).setTextColor(it) }
+        planColor?.let { header.findViewById<TextView>(R.id.tv_header_plan).setTextColor(it) }
+        actualColor?.let { header.findViewById<TextView>(R.id.tv_header_actual).setTextColor(it) }
+        diffColor?.let { header.findViewById<TextView>(R.id.tv_header_remaining).setTextColor(it) }
         llContent.addView(header)
         visiblePorts.forEach { port ->
             val byBerth = (port.statisticsList ?: emptyList()).groupBy { it.vbtDesc ?: "未知泊位" }
@@ -467,6 +485,7 @@ class MainActivity : SettingsDialogHost() {
                         textSize = (liveFont - 1).toFloat()
                     }
                     row.findViewById<TextView>(R.id.tv_ship_name).apply {
+                        shipColor?.let { setTextColor(it) }
                         text = shipName
                         textSize = liveFont.toFloat()
                         layoutParams = layoutParams.apply {
@@ -484,13 +503,16 @@ class MainActivity : SettingsDialogHost() {
                         opRow.findViewById<TextView>(R.id.tv_actual).apply {
                             textSize = (liveFont - 1).toFloat()
                             text = strip(ship.actualLoadAndUnloadNum)
-                            setTextColor(runCatching { Color.parseColor(ship.colorValue ?: "#0F1B33") }.getOrDefault(Color.parseColor("#0F1B33")))
+                            // 自定义色覆盖服务端红绿状态色；未设置时用服务端色。
+                            setTextColor(actualColor ?: runCatching { Color.parseColor(ship.colorValue ?: "#0F1B33") }.getOrDefault(Color.parseColor("#0F1B33")))
                         }
                         opRow.findViewById<TextView>(R.id.tv_plan).apply {
+                            planColor?.let { setTextColor(it) }
                             text = strip(ship.planLoadAndUnloadNum)
                             textSize = (liveFont - 2).toFloat()
                         }
                         opRow.findViewById<TextView>(R.id.tv_remaining).apply {
+                            diffColor?.let { setTextColor(it) }
                             text = (num(ship.planLoadAndUnloadNum) - num(ship.actualLoadAndUnloadNum)).coerceAtLeast(0).toString()
                             textSize = (liveFont - 1).toFloat()
                         }

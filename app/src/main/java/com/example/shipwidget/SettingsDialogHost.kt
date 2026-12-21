@@ -27,6 +27,9 @@ abstract class SettingsDialogHost : AppCompatActivity() {
     /** 修改「字体大小」并保存后回调；主程序界面在这里按新字号重绘当前页。 */
     protected open fun onFontSizeChanged() {}
 
+    /** 修改「实际文字配置」颜色并保存/恢复默认后回调；主程序界面在这里重绘现场作业。 */
+    protected open fun onRealtimeColorChanged() {}
+
     protected fun android.app.AlertDialog.showTracked() {
         shownDialogs.add(this)
         setOnDismissListener {
@@ -486,11 +489,13 @@ abstract class SettingsDialogHost : AppCompatActivity() {
                     Toast.makeText(this, "该颜色在${modeName}背景上对比度偏低，可能不易看清", Toast.LENGTH_LONG).show()
                 }
                 PrefManager.saveRealtimeTextColor(this, dark, field, hex.uppercase())
+                onRealtimeColorChanged()
                 onDone()
                 dialog.dismiss()
             }
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 PrefManager.saveRealtimeTextColor(this, dark, field, null)
+                onRealtimeColorChanged()
                 onDone()
                 dialog.dismiss()
             }
