@@ -668,26 +668,40 @@ class MainActivity : SettingsDialogHost() {
             addEmptyRow("所选区域暂无计划")
             return
         }
-        var lastArea: NextDayPlanArea? = null
+        // 同区域、同泊位、同船名的装/卸记录合并成一张卡片，避免船名和靠离泊重复显示。
+        val groups = LinkedHashMap<String, MutableList<NextDayPlan>>()
         visible.forEach { plan ->
             val area = NextDayPlanAreaResolver.resolve(plan.berth)
+            val key = "${area.key}|${plan.berth}|${plan.berthNo}|${plan.shipName}"
+            groups.getOrPut(key) { mutableListOf() }.add(plan)
+        }
+        var lastArea: NextDayPlanArea? = null
+        groups.values.forEach { group ->
+            val area = NextDayPlanAreaResolver.resolve(group.first().berth)
             if (area != lastArea) {
                 llContent.addView(text("${area.label}", 14, true).apply {
                     setPadding(16, 16, 16, 8)
                 })
                 lastArea = area
             }
-            llContent.addView(buildPlanRow(plan))
+            llContent.addView(buildPlanRow(group))
         }
     }
 
-    private fun buildPlanRow(plan: NextDayPlan): View {
+    /**
+     * 明日计划卡片：同船装/卸合并在同一区域。
+     * 泊位+船名 / 靠泊离泊（只显示一次）/ 每条作业的航次+装卸+开工完工 / 汽车品牌。
+     */
+    private fun buildPlanRow(group: List<NextDayPlan>): View {
+        val first = group.first()
         val box = card()
-        box.addView(text("${plan.berth}  ${plan.berthNo}    ${plan.shipName}", 14, true))
-        box.addView(text(plan.voyage.ifBlank { "--" } + if (plan.opType.isNotBlank()) "  ${plan.opType}" else "", 12, false))
-        box.addView(text("靠泊 ${dateTime(plan.arrivalTime)}   离泊 ${dateTime(plan.departureTime)}", 12, false))
-        box.addView(text("开工 ${dateTime(plan.startTime)}   完工 ${dateTime(plan.endTime)}", 12, false))
-        if (plan.cargo.isNotBlank()) box.addView(text(plan.cargo, 12, false))
+        box.addView(text("${first.berth}  ${first.berthNo}    ${first.shipName}", 14, true))
+        box.addView(text("靠泊 ${dateTime(first.arrivalTime)}   离泊 ${dateTime(first.departureTime)}", 12, false))
+        group.forEach { plan ->
+            val voyage = plan.voyage.ifBlank { "--" }
+            box.addView(text("$voyage  开工 ${dateTime(plan.startTime)}   完工 ${dateTime(plan.endTime)}", 12, false))
+            if (plan.cargo.isNotBlank()) box.addView(text(plan.cargo, 12, false))
+        }
         return box
     }
 
