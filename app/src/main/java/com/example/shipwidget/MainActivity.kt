@@ -182,7 +182,7 @@ class MainActivity : SettingsDialogHost() {
     }
 
     override fun onRealtimeColorChanged() {
-        if (::llContent.isInitialized && currentMode == MODE_LIVE) renderCurrentMode()
+        if (::llContent.isInitialized && currentMode != MODE_SALARY) renderCurrentMode()
     }
 
     /** 「实际文字配置」自定义色；未设置或解析失败返回 null，表示用默认色。 */
@@ -656,20 +656,33 @@ class MainActivity : SettingsDialogHost() {
             return
         }
         if (!isRefreshing && !PrefManager.isDayPlanFailed(this)) tvStatus.text = ""
-        response.summary?.let { summary ->
-            val box = card()
-            box.addView(text(summary.timeRange, 13, true))
-            box.addView(text("卸 ${summary.unload}    装 ${summary.load}    总计 ${summary.total}", 13, false))
-            llContent.addView(box)
-        }
         // 区域显示由设置「码头显示设置-明日计划」多选决定，默认全选。
         val enabledAreas = PrefManager.getEnabledTomorrowAreas(this)
         val visible = if (enabledAreas == null) response.plans
             else response.plans.filter { NextDayPlanAreaResolver.resolve(it.berth).key in enabledAreas }
+        // 顶部汇总只算选中区域：品牌数量里带「辆」的数字按装/卸相加。
+        response.summary?.let { summary ->
+            fun cargoCount(plan: NextDayPlan): Int =
+                Regex("(\\d+)\\s*辆").findAll(plan.cargo).sumOf { it.groupValues[1].toIntOrNull() ?: 0 }
+            fun opOf(plan: NextDayPlan): String = plan.opType.ifBlank {
+                when {
+                    plan.voyage.contains("装") -> "装"
+                    plan.voyage.contains("卸") -> "卸"
+                    else -> ""
+                }
+            }
+            val unload = visible.filter { opOf(it) == "卸" }.sumOf { cargoCount(it) }
+            val load = visible.filter { opOf(it) == "装" }.sumOf { cargoCount(it) }
+            val box = card(realtimeColor("summary"))
+            box.addView(text(summary.timeRange, 13, true))
+            box.addView(text("卸 $unload    装 $load    总计 ${unload + load}", 13, false))
+            llContent.addView(box)
+        }
         if (visible.isEmpty()) {
             addEmptyRow("所选区域暂无计划")
             return
         }
+        lastShipColorIndex = -1
         // 同区域、同泊位、同船名的装/卸记录合并成一张卡片，避免船名和靠离泊重复显示。
         val groups = LinkedHashMap<String, MutableList<NextDayPlan>>()
         visible.forEach { plan ->
@@ -686,7 +699,7 @@ class MainActivity : SettingsDialogHost() {
                 })
                 lastArea = area
             }
-            llContent.addView(buildPlanRow(group))
+            llContent.addView(buildPlanRow(group, shipCardColor(group.first().shipName)))
         }
     }
 
@@ -694,9 +707,25 @@ class MainActivity : SettingsDialogHost() {
      * 明日计划卡片：同船装/卸合并在同一区域。
      * 泊位+船名 / 靠泊离泊（只显示一次）/ 每条作业的航次+装卸+开工完工 / 汽车品牌。
      */
-    private fun buildPlanRow(group: List<NextDayPlan>): View {
+    // 船舶卡片背景色：按船名哈希从色板取色，同一艘船颜色固定，刷新不跳色。
+    private var lastShipColorIndex = -1
+    private fun shipCardColor(shipName: String): Int {
+        val palette = if (isDarkUi()) listOf(
+            "#24365E", "#1E3A3A", "#3A2E4F", "#4A3226", "#2E4423", "#4F2436",
+            "#263F4F", "#3F3A1E", "#33254F", "#1E4438", "#4F3A24", "#2A2E55"
+        ) else listOf(
+            "#E3ECFD", "#E0F2F1", "#F3E5F5", "#FFF3E0", "#E8F5E9", "#FCE4EC",
+            "#E1F5FE", "#FFFDE7", "#EDE7F6", "#E0F7FA", "#FFF8E1", "#E8EAF6"
+        )
+        var index = (shipName.hashCode() and Int.MAX_VALUE) % palette.size
+        if (index == lastShipColorIndex) index = (index + 1) % palette.size
+        lastShipColorIndex = index
+        return android.graphics.Color.parseColor(palette[index])
+    }
+
+    private fun buildPlanRow(group: List<NextDayPlan>, bgColor: Int): View {
         val first = group.first()
-        val box = card()
+        val box = card(bgColor)
         box.addView(text("${first.berth}  ${first.berthNo}    ${first.shipName}", 14, true))
         box.addView(text("靠泊 ${dateTime(first.arrivalTime)} ─── 离泊 ${dateTime(first.departureTime)}", 12, false))
         group.forEach { plan ->
@@ -920,12 +949,12 @@ class MainActivity : SettingsDialogHost() {
     }
     }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
+    private fun card(bgColor: Int? = null): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(14, 10, 14, 10)
         background = GradientDrawable().apply {
             cornerRadius = 12.dp().toFloat()
-            setColor(getColor(R.color.w_menu_bg))
+            setColor(bgColor ?: getColor(R.color.w_menu_bg))
             setStroke(1.dp(), getColor(R.color.w_divider))
         }
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(10.dp(), 6.dp(), 10.dp(), 2.dp()) }

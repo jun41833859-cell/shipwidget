@@ -356,7 +356,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
     }
 
     // ===== 实时页「实际文字配置」：船名 / 实际 / 计划 / 剩余 =====
-    private val rtFields = listOf("ship" to "船名", "actual" to "实际", "plan" to "计划", "diff" to "剩余")
+    private val rtFields = listOf("ship" to "船名", "actual" to "实际", "plan" to "计划", "diff" to "剩余", "summary" to "汇总")
 
     private val rtPalette = listOf(
         "#FFFFFF", "#FFD54F", "#FFA726", "#FF7043", "#EF5350", "#EC407A",
