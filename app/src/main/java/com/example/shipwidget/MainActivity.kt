@@ -696,14 +696,22 @@ class MainActivity : SettingsDialogHost() {
         val first = group.first()
         val box = card()
         box.addView(text("${first.berth}  ${first.berthNo}    ${first.shipName}", 14, true))
-        box.addView(text("靠泊 ${dateTime(first.arrivalTime)}   离泊 ${dateTime(first.departureTime)}", 12, false))
+        box.addView(text("靠泊 ${dateTime(first.arrivalTime)} ─── 离泊 ${dateTime(first.departureTime)}", 12, false))
         group.forEach { plan ->
-            val voyage = plan.voyage.ifBlank { "--" }
-            box.addView(text("$voyage  开工 ${dateTime(plan.startTime)}   完工 ${dateTime(plan.endTime)}", 12, false))
+            // 只显示装/卸标签和品牌数量，航次、开工、完工不再显示。
+            val tag = plan.opType.ifBlank {
+                when {
+                    plan.voyage.contains("装") -> "装"
+                    plan.voyage.contains("卸") -> "卸"
+                    else -> ""
+                }
+            }
+            if (tag.isNotBlank()) box.addView(text(tag, 12, true))
             if (plan.cargo.isNotBlank()) box.addView(text(plan.cargo, 12, false))
         }
         return box
     }
+
 
     private fun renderSalary() {
         appHeader.visibility = View.VISIBLE
