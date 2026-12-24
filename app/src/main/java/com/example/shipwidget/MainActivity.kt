@@ -604,7 +604,7 @@ class MainActivity : SettingsDialogHost() {
             return a.isNotEmpty() && shipName.isNotEmpty() &&
                 (a == shipName || a.contains(shipName) || shipName.contains(a))
         }
-        val lines = group.map { ship ->
+        val blocks = group.map { ship ->
             val desc = ship.spmVvyDesc.orEmpty()
             val shipName = normShip(desc.substringBefore("/"))
             val voyage = normVoyage(desc.substringAfter("/", ""))
@@ -632,13 +632,15 @@ class MainActivity : SettingsDialogHost() {
                 }
             }
             val op = if (ship.operateTypeDesc == "卸") "卸" else "装"
-            if (plan == null) {
-                "$op  暂无靠离泊时间"
-            } else {
-                "$op  靠 ${fmt(plan.arrivalTime)}   离 ${fmt(plan.departureTime)}"
-            }
-        }.distinct()
-        return lines.joinToString("\n")
+            // 标签单独一行，下面靠、离各一行；没有靠离泊时间的作业返回 null。
+            plan?.takeIf { it.arrivalTime.isNotBlank() || it.departureTime.isNotBlank() }
+                ?.let { "$op\n靠 ${fmt(it.arrivalTime)}\n离 ${fmt(it.departureTime)}" }
+        }
+        val shown = blocks.filterNotNull().distinct()
+        if (shown.isNotEmpty()) return shown.joinToString("\n")
+        // 全部作业都没有靠离泊时间时保留提示，避免扩展区域空白。
+        val op = if (group.firstOrNull()?.operateTypeDesc == "卸") "卸" else "装"
+        return "$op  暂无靠离泊时间"
     }
 
     private fun renderTomorrow() {
