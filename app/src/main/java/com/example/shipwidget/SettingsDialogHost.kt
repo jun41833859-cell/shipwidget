@@ -464,6 +464,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
         val bgColor = Color.parseColor(if (dark) "#101830" else "#F5F7FC")
         val defaultTextColor = Color.parseColor(if (dark) "#F4F7FF" else "#0F1B33")
         val saved = PrefManager.getRealtimeTextColor(this, dark, field)
+        val isSummary = field == "summary"
 
         val preview = TextView(this).apply {
             text = "$label  1234"
@@ -471,8 +472,8 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             gravity = android.view.Gravity.CENTER
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, pad / 2, 0, pad / 2)
-            setBackgroundColor(bgColor)
-            setTextColor(parseHexOrNull(saved) ?: defaultTextColor)
+            setBackgroundColor(if (isSummary) parseHexOrNull(saved) ?: bgColor else bgColor)
+            setTextColor(if (isSummary) defaultTextColor else parseHexOrNull(saved) ?: defaultTextColor)
         }
 
         val et = EditText(this).apply {
@@ -489,7 +490,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             override fun afterTextChanged(s: android.text.Editable?) {
                 val raw = s?.toString()?.trim().orEmpty()
                 val hex = if (raw.isNotEmpty() && !raw.startsWith("#")) "#$raw" else raw
-                parseHexOrNull(hex)?.let { preview.setTextColor(it) }
+                parseHexOrNull(hex)?.let { if (isSummary) preview.setBackgroundColor(it) else preview.setTextColor(it) }
             }
         })
 
@@ -544,7 +545,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
                     Toast.makeText(this, "请输入 6 位十六进制颜色，如 #FF9800", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                if (ColorUtils.calculateContrast(color, bgColor) < 3.0) {
+                if (ColorUtils.calculateContrast(color, if (isSummary) defaultTextColor else bgColor) < 3.0) {
                     Toast.makeText(this, "该颜色在${modeName}背景上对比度偏低，可能不易看清", Toast.LENGTH_LONG).show()
                 }
                 PrefManager.saveRealtimeTextColor(this, dark, field, hex.uppercase())
