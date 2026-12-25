@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -41,6 +42,27 @@ class MainActivity : SettingsDialogHost() {
     private lateinit var bottomNav: View
     private lateinit var settingsOverlay: View
     private lateinit var settingsPanel: View
+    private lateinit var settingsTitle: TextView
+    private lateinit var settingsList: View
+    private lateinit var settingsDetailScroll: ScrollView
+    private lateinit var settingsDetailContent: LinearLayout
+    private lateinit var settingsActionBar: LinearLayout
+
+    /** 设置抽屉内的一页二级页；栈为空时显示一级设置列表。 */
+    private class SettingsPage(
+        val title: String,
+        val content: View,
+        val actions: List<SettingsPageAction>
+    )
+
+    private val settingsPageStack = mutableListOf<SettingsPage>()
+    private var settingsPageAnimating = false
+    private var settingsPanelAnimating = false
+
+    /** 设置抽屉打开时接管系统返回：二级页逐级退回，一级列表时关闭抽屉。 */
+    private val settingsBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = onSettingsBack()
+    }
 
     private var allPortNames = listOf<String>()
     private var currentFilter = "全部"
@@ -81,7 +103,12 @@ class MainActivity : SettingsDialogHost() {
         root = findViewById(R.id.root_layout)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             view.setPadding(0, bars.top, 0, bars.bottom)
+            // 键盘弹起时把设置抽屉整体上推，二级页底部操作栏不被键盘遮住。
+            if (::settingsOverlay.isInitialized) {
+                settingsOverlay.setPadding(0, 0, 0, (ime.bottom - bars.bottom).coerceAtLeast(0))
+            }
             insets
         }
         ViewCompat.requestApplyInsets(root)
@@ -105,6 +132,13 @@ class MainActivity : SettingsDialogHost() {
         bottomNav = findViewById(R.id.bottom_nav)
         settingsOverlay = findViewById(R.id.settings_overlay)
         settingsPanel = findViewById(R.id.settings_panel)
+        settingsTitle = findViewById(R.id.settings_title)
+        settingsList = findViewById(R.id.settings_list)
+        settingsDetailScroll = findViewById(R.id.settings_detail_scroll)
+        settingsDetailContent = findViewById(R.id.settings_detail_content)
+        settingsActionBar = findViewById(R.id.settings_action_bar)
+        onBackPressedDispatcher.addCallback(this, settingsBackCallback)
+        ViewCompat.requestApplyInsets(root)
 
         findViewById<Button>(R.id.btn_live_refresh).setOnClickListener { refreshCurrentMode() }
         findViewById<Button>(R.id.btn_tomorrow_refresh).setOnClickListener { refreshCurrentMode() }
@@ -138,14 +172,17 @@ class MainActivity : SettingsDialogHost() {
         findViewById<TextView>(R.id.nav_salary).setOnClickListener { switchMode(MODE_SALARY) }
 
         findViewById<TextView>(R.id.btn_settings).setOnClickListener { openSettingsPanel() }
-        findViewById<ImageButton>(R.id.btn_settings_back).setOnClickListener { closeSettingsPanel() }
-        findViewById<View>(R.id.settings_scrim).setOnClickListener { closeSettingsPanel() }
+        findViewById<ImageButton>(R.id.btn_settings_back).setOnClickListener { onSettingsBack() }
+        // 左侧灰色区域只在一级列表时关闭抽屉；二级页时点击不做任何事，防止误触丢修改。
+        findViewById<View>(R.id.settings_scrim).setOnClickListener {
+            if (settingsPageStack.isEmpty()) closeSettingsPanel()
+        }
 
-        findViewById<TextView>(R.id.setting_port).setOnClickListener { showSettingItem(0) }
-        findViewById<TextView>(R.id.setting_salary_account).setOnClickListener { showSettingItem(1) }
-        findViewById<TextView>(R.id.setting_salary_days).setOnClickListener { showSettingItem(2) }
-        findViewById<TextView>(R.id.setting_realtime_color).setOnClickListener { showSettingItem(3) }
-        findViewById<TextView>(R.id.setting_font_size).setOnClickListener { showSettingItem(4) }
+        findViewById<TextView>(R.id.setting_port).setOnClickListener { openSettingItem(0) }
+        findViewById<TextView>(R.id.setting_salary_account).setOnClickListener { openSettingItem(1) }
+        findViewById<TextView>(R.id.setting_salary_days).setOnClickListener { openSettingItem(2) }
+        findViewById<TextView>(R.id.setting_realtime_color).setOnClickListener { openSettingItem(3) }
+        findViewById<TextView>(R.id.setting_font_size).setOnClickListener { openSettingItem(4) }
 
         pullToRefresh.setOnRefreshListener { refreshCurrentMode(fromPull = true) }
         switchMode(MODE_LIVE, initial = true)
@@ -987,25 +1024,149 @@ class MainActivity : SettingsDialogHost() {
         })
     }
 
+    // ===== 设置抽屉：80% 宽，一级列表与二级页在同一面板内切换 =====
+
     private fun openSettingsPanel() {
+        if (settingsOverlay.visibility == View.VISIBLE || settingsPanelAnimating) return
+        // 每次打开都从一级设置列表开始。
+        settingsPageStack.clear()
+        renderSettingsPage(forward = true, animate = false)
         val panel = settingsPanel
         panel.post {
-            val targetWidth = (root.width * 0.70f).toInt().coerceAtLeast(1)
+            if (settingsOverlay.visibility == View.VISIBLE) return@post
+            val targetWidth = (root.width * 0.80f).toInt().coerceAtLeast(1)
             panel.layoutParams = panel.layoutParams.apply { width = targetWidth }
             panel.requestLayout()
             panel.translationX = targetWidth.toFloat()
             settingsOverlay.visibility = View.VISIBLE
-            panel.animate().translationX(0f).setDuration(260).start()
+            settingsBackCallback.isEnabled = true
+            settingsPanelAnimating = true
+            panel.animate().translationX(0f).setDuration(260).withEndAction {
+                settingsPanelAnimating = false
+            }.start()
         }
     }
 
     private fun closeSettingsPanel() {
+        if (settingsOverlay.visibility != View.VISIBLE || settingsPanelAnimating) return
+        hideKeyboard()
         val panel = settingsPanel
+        settingsPanelAnimating = true
         panel.animate().translationX(panel.width.toFloat()).setDuration(220).withEndAction {
             settingsOverlay.visibility = View.GONE
+            settingsBackCallback.isEnabled = false
+            settingsPanelAnimating = false
+            panel.translationX = 0f
+            // 关闭后复位到一级列表，下次打开不残留二级页。
+            settingsPageStack.clear()
+            renderSettingsPage(forward = false, animate = false)
         }.start()
     }
 
+    /** 一级列表点某一项：只在列表页且无动画时响应，防连点叠页。 */
+    private fun openSettingItem(index: Int) {
+        if (settingsOverlay.visibility != View.VISIBLE) return
+        if (settingsPageStack.isNotEmpty() || settingsPageAnimating || settingsPanelAnimating) return
+        showSettingItem(index)
+    }
+
+    /** [SettingsDialogHost] 组装好二级页内容后由此入栈显示。 */
+    override fun showSettingsPage(
+        title: String,
+        content: View,
+        actions: List<SettingsPageAction>
+    ) {
+        if (settingsOverlay.visibility != View.VISIBLE || settingsPageAnimating) return
+        settingsPageStack.add(SettingsPage(title, content, actions))
+        renderSettingsPage(forward = true)
+    }
+
+    private fun popSettingsPage() {
+        if (settingsPageStack.isEmpty() || settingsPageAnimating) return
+        hideKeyboard()
+        settingsPageStack.removeAt(settingsPageStack.lastIndex)
+        renderSettingsPage(forward = false)
+    }
+
+    /** 标题栏返回箭头与系统返回共用：二级页退回上一页（未保存修改直接放弃），一级列表关闭抽屉。 */
+    private fun onSettingsBack() {
+        if (settingsPageAnimating || settingsPanelAnimating) return
+        if (settingsPageStack.isNotEmpty()) popSettingsPage() else closeSettingsPanel()
+    }
+
+    /** 按页面栈顶渲染：标题、列表/二级页二选一、底部操作栏按钮。 */
+    private fun renderSettingsPage(forward: Boolean, animate: Boolean = true) {
+        val page = settingsPageStack.lastOrNull()
+        settingsTitle.text = page?.title ?: "设置"
+        settingsList.visibility = if (page == null) View.VISIBLE else View.GONE
+        settingsDetailScroll.visibility = if (page == null) View.GONE else View.VISIBLE
+        settingsActionBar.visibility = if (page == null) View.GONE else View.VISIBLE
+
+        settingsDetailContent.removeAllViews()
+        if (page != null) {
+            (page.content.parent as? ViewGroup)?.removeView(page.content)
+            settingsDetailContent.addView(
+                page.content,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+            settingsDetailScroll.post { settingsDetailScroll.scrollTo(0, 0) }
+        }
+
+        settingsActionBar.removeAllViews()
+        page?.actions?.forEachIndexed { index, action ->
+            val button = Button(this).apply {
+                text = action.label
+                minWidth = 72.dp()
+                setPadding(12.dp(), 0, 12.dp(), 0)
+                setTextColor(getColor(R.color.w_text_primary))
+                // 最后一个是主操作（保存/确定/完成），加粗区分。
+                if (index == page.actions.lastIndex) {
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                }
+                setOnClickListener {
+                    // 只响应当前栈顶页的按钮，防连点重复保存/退页。
+                    if (settingsPageAnimating || settingsPageStack.lastOrNull() !== page) {
+                        return@setOnClickListener
+                    }
+                    if (action.onClick()) popSettingsPage()
+                }
+            }
+            settingsActionBar.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = 4.dp() }
+            )
+        }
+
+        val target = if (page == null) settingsList else settingsDetailScroll
+        target.animate().cancel()
+        if (animate) {
+            settingsPageAnimating = true
+            target.translationX = (if (forward) 48 else -48).dp().toFloat()
+            target.alpha = 0f
+            target.animate().translationX(0f).alpha(1f).setDuration(180).withEndAction {
+                target.translationX = 0f
+                target.alpha = 1f
+                settingsPageAnimating = false
+            }.start()
+        } else {
+            target.translationX = 0f
+            target.alpha = 1f
+            settingsPageAnimating = false
+        }
+    }
+
+    private fun hideKeyboard() {
+        currentFocus?.clearFocus()
+        val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+            as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(root.windowToken, 0)
+    }
+
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
-    private fun AlertDialogBuilder(context: android.content.Context) = android.app.AlertDialog.Builder(context)
 }

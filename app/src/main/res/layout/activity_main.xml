@@ -269,7 +269,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 右侧设置面板：宽度在代码中固定为屏幕 70%。 -->
+    <!-- 右侧设置面板：宽度在代码中固定为屏幕 80%，设置列表与二级页共用同一面板。 -->
     <FrameLayout
         android:id="@+id/settings_overlay"
         android:layout_width="match_parent"
@@ -309,27 +309,67 @@
                     app:tint="@color/w_text_primary" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/settings_title"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:layout_marginStart="8dp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:text="设置"
                     android:textColor="@color/w_text_primary"
                     android:textSize="18sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- 内容区：一级设置列表与二级页（可滚动）二选一显示，由代码切换。 -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
             <LinearLayout
+                android:id="@+id/settings_list"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView android:id="@+id/setting_port" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="码头显示设置" android:textSize="16sp" />
-                <TextView android:id="@+id/setting_salary_account" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资账号设置" android:textSize="16sp" />
-                <TextView android:id="@+id/setting_salary_days" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资强制刷新天数" android:textSize="16sp" />
-                <TextView android:id="@+id/setting_realtime_color" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="实际文字配置" android:textSize="16sp" />
-                <TextView android:id="@+id/setting_font_size" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="字体大小" android:textSize="16sp" />
+                <TextView android:id="@+id/setting_port" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="码头显示设置" android:textSize="16sp" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground" />
+                <TextView android:id="@+id/setting_salary_account" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资账号设置" android:textSize="16sp" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground" />
+                <TextView android:id="@+id/setting_salary_days" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="工资强制刷新天数" android:textSize="16sp" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground" />
+                <TextView android:id="@+id/setting_realtime_color" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="实际文字配置" android:textSize="16sp" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground" />
+                <TextView android:id="@+id/setting_font_size" android:textColor="@color/w_text_primary" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:text="字体大小" android:textSize="16sp" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground" />
             </LinearLayout>
+
+            <ScrollView
+                android:id="@+id/settings_detail_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/settings_detail_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+            </FrameLayout>
+
+            <!-- 二级页底部操作栏：按钮由代码按当前页生成，一级列表时隐藏。 -->
+            <LinearLayout
+                android:id="@+id/settings_action_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="end|center_vertical"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:background="@color/w_bg_header"
+                android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>

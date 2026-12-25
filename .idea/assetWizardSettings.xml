@@ -93,8 +93,8 @@
                                             <option name="values">
                                               <map>
                                                 <entry key="color" value="000000" />
-                                                <entry key="imagePath" value="D:\doc\haitong\ShipWidget4\girl.png" />
-                                                <entry key="scalingPercent" value="113" />
+                                                <entry key="imagePath" value="D:\doc\haitong\sources\IMG_20261123_055036.webp" />
+                                                <entry key="scalingPercent" value="128" />
                                                 <entry key="trimmed" value="true" />
                                               </map>
                                             </option>
@@ -172,6 +172,7 @@
                                   <option name="values">
                                     <map>
                                       <entry key="backgroundColor" value="fbfcfb" />
+                                      <entry key="previewDensity" value="xxhdpi" />
                                       <entry key="showSafeZone" value="false" />
                                     </map>
                                   </option>
@@ -340,6 +341,7 @@
                                   </option>
                                   <option name="values">
                                     <map>
+                                      <entry key="previewDensity" value="xxhdpi" />
                                       <entry key="showSafeZone" value="false" />
                                     </map>
                                   </option>
