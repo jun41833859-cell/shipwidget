@@ -83,9 +83,10 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, pad / 2)
             addView(noteText("账号只保存在本机，不会上传，也不参与云备份。"))
-            addView(etOpen)
-            addView(etUnion)
+            // 由下往上排列：OPENID 在最下
             addView(etStation)
+            addView(etUnion)
+            addView(etOpen)
         }
 
         showSettingsPage(
@@ -141,7 +142,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             if (liveChecks.isEmpty()) {
                 addView(noteText("暂无码头数据，请先刷新现场作业", 14f))
             } else {
-                liveChecks.forEach { addView(it) }
+                liveChecks.asReversed().forEach { addView(it) }
             }
         }
 
@@ -158,7 +159,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
         val tomorrowPage = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            areaChecks.forEach { addView(it) }
+            areaChecks.asReversed().forEach { addView(it) }
         }
 
         val rbLive = RadioButton(this).apply {
@@ -271,7 +272,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
             ))
         }
 
-        scopes.forEach { (scope, label) ->
+        scopes.asReversed().forEach { (scope, label) ->
             val et = EditText(this).apply {
                 setText(PrefManager.getFontSize(this@SettingsDialogHost, scope).toString())
                 setSelection(text.length)
@@ -394,7 +395,7 @@ abstract class SettingsDialogHost : AppCompatActivity() {
 
         fun refreshRows() {
             rowsBox.removeAllViews()
-            rtFields.forEach { (field, label) ->
+            rtFields.asReversed().forEach { (field, label) ->
                 val saved = PrefManager.getRealtimeTextColor(this, editDark, field)
                 val savedColor = parseHexOrNull(saved)
 
